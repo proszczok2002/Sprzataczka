@@ -15,7 +15,8 @@ internal static class Checks
             return LaunchPortable(executable);
         if (args is ["--windows-scan"])
             return ScanWindows();
-        string folder = Path.Combine(Path.GetTempPath(), "Sprzątaczka-test-" + Guid.NewGuid().ToString("N"));
+        // The Windows cabinet builder depends on the system code page when it opens fixture paths.
+        string folder = Path.Combine(Path.GetTempPath(), "Sprzataczka-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try
         {
@@ -546,10 +547,13 @@ internal static class Checks
                     options[1].Checked = true;
                     choices[2].SelectedIndex = 2;
                     options[2].Checked = false;
-                    var destinations = Descendants(settings).OfType<Button>().Select(button => button.AccessibleDescription).ToArray();
+                    Button[] settingsButtons = Descendants(settings).OfType<Button>().ToArray();
+                    var destinations = settingsButtons.Select(button => button.AccessibleDescription).ToArray();
+                    Rectangle settingsArea = settings.RectangleToScreen(settings.ClientRectangle);
                     settingsUpdateControls = !choices[2].Enabled &&
                         destinations.Contains(UpdateService.Repository) && destinations.Contains("https://proszczok.pl/") &&
-                        destinations.Contains("https://paypal.me/proszczok") && destinations.Contains("https://revolut.me/r_rosiejka");
+                        destinations.Contains("https://paypal.me/proszczok") && destinations.Contains("https://revolut.me/r_rosiejka") &&
+                        settingsButtons.All(button => settingsArea.Contains(button.RectangleToScreen(button.ClientRectangle)));
                     SendKeys.SendWait("{ENTER}");
                 };
                 changeSettings.Start();
@@ -870,7 +874,8 @@ internal static class Checks
         start.ArgumentList.Add(cabinet);
         using var process = System.Diagnostics.Process.Start(start)!;
         process.WaitForExit();
-        Assert(process.ExitCode == 0 && File.Exists(cabinet), "makecab");
+        Assert(process.ExitCode == 0 && File.Exists(cabinet),
+            $"makecab exited with {process.ExitCode}. {process.StandardError.ReadToEnd()} {process.StandardOutput.ReadToEnd()}");
         File.SetCreationTimeUtc(cabinet, DateTime.UtcNow.AddDays(-35));
         File.SetLastWriteTimeUtc(cabinet, DateTime.UtcNow.AddDays(-35));
         return cabinet;

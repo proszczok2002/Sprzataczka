@@ -112,6 +112,19 @@ internal class ThemedForm : Form
     protected string ActiveTheme { get; private set; } = "dark";
     private bool? currentDark;
 
+    protected void FitWorkingArea()
+    {
+        Rectangle area = Screen.FromControl(this).WorkingArea;
+        if (area.Contains(Bounds))
+            return;
+
+        MinimumSize = new(Math.Min(MinimumSize.Width, area.Width), Math.Min(MinimumSize.Height, area.Height));
+        int width = Math.Min(Width, area.Width);
+        int height = Math.Min(Height, area.Height);
+        SetBounds(Math.Clamp(Left, area.Left, area.Right - width),
+            Math.Clamp(Top, area.Top, area.Bottom - height), width, height);
+    }
+
     protected static bool HandleSelectionShortcut(Keys keys, Action<bool> select)
     {
         if (keys == (Keys.Control | Keys.A))
@@ -260,8 +273,13 @@ internal sealed class SettingsDialog : ThemedForm
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MinimizeBox = MaximizeBox = false;
         AccessibleRole = AccessibleRole.Dialog;
-        ClientSize = new(610, 415);
-        var fields = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new(12), ColumnCount = 2, RowCount = 8 };
+        ClientSize = new(625, 520);
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new(12), ColumnCount = 1, RowCount = 2 };
+        layout.ColumnStyles.Add(new(SizeType.Percent, 100));
+        layout.RowStyles.Add(new(SizeType.Percent, 100));
+        layout.RowStyles.Add(new(SizeType.AutoSize));
+        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, TabStop = false };
+        var fields = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, RowCount = 7 };
         fields.ColumnStyles.Add(new(SizeType.Percent, 30));
         fields.ColumnStyles.Add(new(SizeType.Percent, 70));
         fields.Controls.Add(new Label { Text = "&Język", AutoSize = true }, 0, 0);
@@ -336,12 +354,15 @@ internal sealed class SettingsDialog : ThemedForm
         var save = new Button { Text = "&Zapisz", DialogResult = DialogResult.OK, AutoSize = true };
         var cancel = new Button { Text = "Anuluj", DialogResult = DialogResult.Cancel, AutoSize = true };
         buttons.Controls.AddRange([save, cancel]);
-        fields.Controls.Add(buttons, 1, 7);
-        Controls.Add(fields);
+        scroll.Controls.Add(fields);
+        layout.Controls.Add(scroll, 0, 0);
+        layout.Controls.Add(buttons, 0, 1);
+        Controls.Add(layout);
         AcceptButton = save;
         CancelButton = cancel;
         UiText.Translate(this);
         ApplyTheme(preferences.Theme);
+        Shown += (_, _) => FitWorkingArea();
 
         void AddGroup(string title, Control content, int row)
         {

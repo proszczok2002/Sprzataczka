@@ -175,19 +175,6 @@ internal sealed partial class MainForm : ThemedForm
         };
     }
 
-    private void FitWorkingArea()
-    {
-        Rectangle area = Screen.FromControl(this).WorkingArea;
-        if (area.Contains(Bounds))
-            return;
-
-        MinimumSize = new(Math.Min(MinimumSize.Width, area.Width), Math.Min(MinimumSize.Height, area.Height));
-        int width = Math.Min(Width, area.Width);
-        int height = Math.Min(Height, area.Height);
-        SetBounds(Math.Clamp(Left, area.Left, area.Right - width),
-            Math.Clamp(Top, area.Top, area.Bottom - height), width, height);
-    }
-
     private void BuildFiles(PortableSettings settings)
     {
         var page = SingleColumnGrid(6);
