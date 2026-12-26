@@ -343,11 +343,18 @@ internal sealed class SettingsDialog : ThemedForm
         updater.SetColumnSpan(check, 2);
         AddGroup("Aktualizacje", updater, 5);
 
-        var support = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new(6) };
-        AddDestination("Wesprzyj przez &PayPal", "https://paypal.me/proszczok");
-        AddDestination("Wesprzyj przez &Revolut", "https://revolut.me/r_rosiejka");
-        AddDestination("Projekt na &GitHubie", UpdateService.Repository);
-        AddDestination("&Strona autora", "https://proszczok.pl/");
+        var support = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top, AutoSize = true, Padding = new(6), ColumnCount = 2, RowCount = 2
+        };
+        support.ColumnStyles.Add(new(SizeType.Percent, 50));
+        support.ColumnStyles.Add(new(SizeType.Percent, 50));
+        support.RowStyles.Add(new(SizeType.AutoSize));
+        support.RowStyles.Add(new(SizeType.AutoSize));
+        AddDestination("Wesprzyj przez &PayPal", "https://paypal.me/proszczok", 0, 0);
+        AddDestination("Wesprzyj przez &Revolut", "https://revolut.me/r_rosiejka", 1, 0);
+        AddDestination("Projekt na &GitHubie", UpdateService.Repository, 0, 1);
+        AddDestination("&Strona autora", "https://proszczok.pl/", 1, 1);
         AddGroup("Wsparcie i kontakt", support, 6);
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
@@ -372,7 +379,7 @@ internal sealed class SettingsDialog : ThemedForm
             fields.SetColumnSpan(group, 2);
         }
 
-        void AddDestination(string title, string url)
+        void AddDestination(string title, string url, int column, int row)
         {
             var button = new Button { Text = title, AutoSize = true, AccessibleDescription = url };
             button.Click += (_, _) =>
@@ -386,7 +393,7 @@ internal sealed class SettingsDialog : ThemedForm
                     error.ShowDialog(this);
                 }
             };
-            support.Controls.Add(button);
+            support.Controls.Add(button, column, row);
         }
     }
 }

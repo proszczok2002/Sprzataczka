@@ -549,11 +549,10 @@ internal static class Checks
                     options[2].Checked = false;
                     Button[] settingsButtons = Descendants(settings).OfType<Button>().ToArray();
                     var destinations = settingsButtons.Select(button => button.AccessibleDescription).ToArray();
-                    Rectangle settingsArea = settings.RectangleToScreen(settings.ClientRectangle);
                     settingsUpdateControls = !choices[2].Enabled &&
                         destinations.Contains(UpdateService.Repository) && destinations.Contains("https://proszczok.pl/") &&
                         destinations.Contains("https://paypal.me/proszczok") && destinations.Contains("https://revolut.me/r_rosiejka") &&
-                        settingsButtons.All(button => settingsArea.Contains(button.RectangleToScreen(button.ClientRectangle)));
+                        settingsButtons.All(FitsParentControls);
                     SendKeys.SendWait("{ENTER}");
                 };
                 changeSettings.Start();
@@ -641,6 +640,13 @@ internal static class Checks
             }
             Assert(Descendants(tabs.TabPages[2]).OfType<Button>().Count() == 4, variant + " independent system actions");
             Assert(Descendants(tabs.TabPages[1]).OfType<Button>().All(button => !button.Enabled), variant + " no stale cleanup plan");
+            using var settingsDialog = new SettingsDialog(settings, _ => Task.FromResult<ReleaseUpdate?>(null));
+            settingsDialog.Show(form);
+            Application.DoEvents();
+            Button[] settingsButtons = Descendants(settingsDialog).OfType<Button>().ToArray();
+            Assert(settingsButtons.Count(button => button.AccessibleDescription?.StartsWith("https://", StringComparison.Ordinal) == true) == 4
+                && settingsButtons.All(FitsParentControls), variant + " visible settings, update and support buttons");
+            VerifyMnemonics(settingsDialog, variant + " Settings");
             variants++;
         }
         Console.WriteLine($"PASS — {variants} warianty PL/EN, motywów, opisów oraz kategorii zaawansowanych");
@@ -651,6 +657,15 @@ internal static class Checks
     {
         char[] keys = ActiveMnemonics(form);
         Assert(keys.Distinct().Count() == keys.Length, variant + $" unique active shortcuts: {new string(keys)}");
+    }
+
+    private static bool FitsParentControls(Control control)
+    {
+        Rectangle bounds = control.RectangleToScreen(control.ClientRectangle);
+        for (Control? parent = control.Parent; parent is not null; parent = parent.Parent)
+            if (!parent.RectangleToScreen(parent.ClientRectangle).Contains(bounds))
+                return false;
+        return true;
     }
 
     private static char[] ActiveMnemonics(Form form)
