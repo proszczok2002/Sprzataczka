@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>Sprzątaczka</AssemblyName>
+    <Product>Sprzataczka</Product>
+    <RootNamespace>Sprzataczka</RootNamespace>
+    <Version>1.0.0</Version>
+    <PortableRuntimeVersion>10.0.16</PortableRuntimeVersion>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <DefaultItemExcludes>$(DefaultItemExcludes);skrypty/**;dist/**;tests/**;robocze/**;niepotrzebne/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Sprzataczka.Checks" />
+    <EmbeddedResource Include="assets/ApplyUpdate.ps1" LogicalName="Sprzataczka.ApplyUpdate.ps1" />
+    <EmbeddedResource Include="LICENSE;THIRD-PARTY-NOTICES.txt" />
+    <None Update="LICENSE;THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Update="DOKUMENTACJA.md" CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+</Project>

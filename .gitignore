@@ -1,0 +1,10 @@
+/bin/
+/obj/
+/tests/bin/
+/tests/obj/
+/dist/
+/artifacts/
+/robocze/
+/niepotrzebne/
+/skrypty/
+/STAN-PRAC.md
