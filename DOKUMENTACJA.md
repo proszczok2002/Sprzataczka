@@ -135,7 +135,7 @@ Użyj SDK .NET 10 i PowerShella. Paczka jest samodzielna dla Windows x64.
 ```powershell
 dotnet build .\Sprzataczka.csproj -c Release
 dotnet run --project .\tests\Sprzataczka.Checks.csproj -c Release
-powershell -NoProfile -File .\tools\New-Release.ps1
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File .\tools\New-Release.ps1
 ```
 
 Skrypt zapisuje EXE, ZIP z instrukcją i licencjami oraz `SHA256SUMS.txt` w katalogu `artifacts`. Host .NET może rozpakować biblioteki uruchomieniowe do własnego cache systemowego. Ustawienia i raporty Sprzątaczki powstają obok EXE.

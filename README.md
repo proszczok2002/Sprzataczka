@@ -1,6 +1,6 @@
 # Sprzątaczka
 
-[Polski](#polski) · [English](#english) · [Pobierz / Download](https://github.com/proszczok2002/Sprzataczka/releases/latest)
+[Polski](#polski) · [English](#english) · [Najnowsze wydanie / Latest release](https://github.com/proszczok2002/Sprzataczka/releases/latest) · [EXE](https://github.com/proszczok2002/Sprzataczka/releases/latest/download/Sprzataczka.exe)
 
 ## Polski
 
@@ -55,7 +55,7 @@ In **Settings → Updates**, check now or choose how often to check at startup. 
 ```powershell
 dotnet build .\Sprzataczka.csproj -c Release
 dotnet run --project .\tests\Sprzataczka.Checks.csproj -c Release
-powershell -NoProfile -File .\tools\New-Release.ps1
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File .\tools\New-Release.ps1
 ```
 
 Wymagany jest Windows i SDK .NET 10. Wydanie zawiera samodzielny EXE x64, ZIP portable i sumy SHA-256. Instrukcja publikacji jest w [dokumentacji budowy](DOKUMENTACJA.md#budowa-i-diagnostyka-projektu).
