@@ -436,7 +436,7 @@ internal sealed partial class MainForm : ThemedForm
     {
         if (busy)
             return;
-        using var dialog = new SettingsDialog(preferences, updates is null ? null : CheckManuallyAsync);
+        using var dialog = new SettingsDialog(preferences, updates is null ? null : CheckManuallyAsync, portableFolder);
         if (dialog.ShowDialog(this) != DialogResult.OK)
             return;
         bool scopeChanged = preferences.ShowAdvanced != dialog.ShowAdvanced;

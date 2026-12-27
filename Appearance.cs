@@ -216,7 +216,8 @@ internal sealed class SettingsDialog : ThemedForm
     internal int UpdateIntervalDays => Intervals[interval.SelectedIndex];
     internal ReleaseUpdate? AcceptedUpdate { get; private set; }
 
-    internal SettingsDialog(PortableSettings preferences, Func<Form, Task<ReleaseUpdate?>>? checkUpdates = null)
+    internal SettingsDialog(PortableSettings preferences, Func<Form, Task<ReleaseUpdate?>>? checkUpdates = null,
+        string? portableFolder = null)
     {
         Text = "Ustawienia — Sprzątaczka";
         AutoScaleMode = AutoScaleMode.Font;
@@ -306,6 +307,15 @@ internal sealed class SettingsDialog : ThemedForm
         AddDestination("Wesprzyj przez &Revolut", "https://revolut.me/r_rosiejka", 1, 0);
         AddDestination("Projekt na &GitHubie", UpdateService.Repository, 0, 1);
         AddDestination("&Strona autora", "https://proszczok.pl/", 1, 1);
+        if (portableFolder is not null)
+        {
+            support.RowCount = 3;
+            support.RowStyles.Add(new(SizeType.AutoSize));
+            var sendLogs = new Button { Text = UiText.T("Wyślij lo&gi…", "Send lo&gs…"), AutoSize = true };
+            sendLogs.Click += (_, _) => DiagnosticShare.Open(this, portableFolder, preferences.Theme);
+            support.Controls.Add(sendLogs, 0, 2);
+            support.SetColumnSpan(sendLogs, 2);
+        }
         AddGroup("Wsparcie i kontakt", support, 6);
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
