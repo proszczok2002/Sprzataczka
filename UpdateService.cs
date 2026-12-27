@@ -57,7 +57,12 @@ internal sealed class UpdateService(string executable, Version currentVersion, H
     private const long MaximumExecutableSize = 200 * 1024 * 1024;
 
     internal string Executable { get; } = Path.GetFullPath(executable);
-    internal static string DisplayVersion(Version version) => version.ToString(version.Build > 0 ? 3 : 2);
+    internal static string DisplayVersion(Version version)
+    {
+        if (version.Build <= 0)
+            return version.ToString(2);
+        return version.Minor == 0 ? $"{version.Major}.{version.Build:00}" : version.ToString(3);
+    }
 
     [UnconditionalSuppressMessage("SingleFile", "IL3000", Justification = "The empty assembly location identifies a bundled app eligible for replacement.")]
     internal static UpdateService? ForCurrentExecutable() =>

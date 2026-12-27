@@ -10,7 +10,7 @@ Sprzątaczka to przenośny program do porządków w Windows 10 i 11 x64. Wybiera
 
 1. Pobierz [najnowszą paczkę portable](https://github.com/proszczok2002/Sprzataczka/releases/latest), rozpakuj ją do własnego folderu i uruchom **Sprzątaczka.exe**. Windows może poprosić o zgodę na uruchomienie jako administrator.
 2. Na stronie **Zakres** zaznacz kategorie. **F5** uruchamia analizę, a **Escape** ją anuluje.
-3. Na stronie **Podgląd i czyszczenie** otwórz **Listę plików i rozmiarów**. Zmień wybór spacją i zastosuj go. **F8** otwiera potwierdzenie z rozmiarem i przykładowymi ścieżkami.
+3. Na stronie **Podgląd** otwórz **Listę plików i rozmiarów**. Zmień wybór spacją i zastosuj go. **F8** otwiera potwierdzenie z rozmiarem i przykładowymi ścieżkami.
 4. W zakładce **Windows** są osobne działania dla Oczyszczania dysku, DISM, cache aktualizacji i punktów przywracania.
 
 Sprzątaczka czyści wybrane pliki tymczasowe, cache przeglądarek i Thunderbirda, shadery i część pozostałości systemowych. Historia przeglądania, ciasteczka, profile i wiadomości pozostają na miejscu. Gdy przeglądarka albo klient poczty działa, program podaje nazwę procesu i pomija jego cache. Raport po czyszczeniu wymienia ścieżki i powody pominięć.
@@ -37,7 +37,7 @@ Sprzątaczka is an accessible, portable cleanup tool for Windows 10 and 11 x64. 
 
 1. Download the [latest portable package](https://github.com/proszczok2002/Sprzataczka/releases/latest), extract it to a writable folder and run **Sprzątaczka.exe**. Approve the Windows administrator prompt if shown.
 2. Choose categories on **Scope** and press **F5** to scan. Use **Escape** to cancel a scan.
-3. In **Preview and cleanup**, use **List of files and sizes** to review paths and change your selection. Press **F8** to confirm cleanup.
+3. In **Preview**, use **List of files and sizes** to review paths and change your selection. Press **F8** to confirm cleanup.
 4. The **Windows** tab has separate actions for Disk Cleanup, DISM, update cache and restore points.
 
 The browser and mail rules cover disposable cache. Browsing history, cookies, profiles and messages are preserved. If an app is running, Sprzątaczka skips its cache and reports the process. The cleanup report lists paths and reasons for skipped items.

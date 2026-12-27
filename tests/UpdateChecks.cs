@@ -8,6 +8,8 @@ internal static class UpdateChecks
 {
     internal static async Task Run(string folder)
     {
+        Require(UpdateService.DisplayVersion(new(1, 0, 0, 0)) == "1.0" &&
+            UpdateService.DisplayVersion(new(1, 0, 1, 0)) == "1.01", "The display uses the release naming convention.");
         string destination = Path.Combine(folder, UpdateService.AssetName);
         File.Copy(typeof(UpdateService).Assembly.Location, destination);
         byte[] binary = await File.ReadAllBytesAsync(destination);
@@ -91,10 +93,12 @@ internal static class UpdateChecks
         Version installed = UpdateService.VersionOf(FileVersionInfo.GetVersionInfo(destination));
         var current = new UpdateService(destination, installed, http);
         Require(await current.CheckAsync() is null, "The released version offers itself as an update.");
-        var previous = new UpdateService(destination, new(0, 9, 99, 0), http);
+        Version older = installed.Build > 0 ? new(installed.Major, installed.Minor, installed.Build - 1, 0) : new(0, 9, 99, 0);
+        var previous = new UpdateService(destination, older, http);
         ReleaseUpdate release = await previous.CheckAsync() ?? throw new InvalidOperationException("Public release missing.");
-        Require(release.Version == installed && release.NotesFor("pl").Contains("Pierwsze wydanie") &&
-            release.NotesFor("en").Contains("First release"), "Public version or notes do not match.");
+        string polish = release.NotesFor("pl"), english = release.NotesFor("en");
+        Require(release.Version == installed && polish.Length > 0 && english.Length > 0 && polish != english,
+            "Public version or localized release notes do not match.");
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
         string staged = await previous.DownloadAsync(release, null, timeout.Token);
         await using var a = File.OpenRead(destination);

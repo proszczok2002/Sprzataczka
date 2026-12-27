@@ -11,11 +11,12 @@ internal sealed partial class MainForm : ThemedForm
 {
     private readonly CleanupEngine engine;
     private readonly string portableFolder;
-    private readonly WizardTabs tabs = new() { Dock = DockStyle.Fill, AccessibleName = "Zakładki Sprzątaczki" };
-    private readonly TabPage filesPage = new("Zakres") { Padding = new(10) };
-    private readonly TabPage reviewPage = new("Podgląd i czyszczenie") { Padding = new(10) };
-    private readonly TabPage windowsPage = new("Windows") { Padding = new(10) };
+    private readonly WizardTabs tabs = new() { Dock = DockStyle.Fill };
+    private readonly Panel filesPage = new() { Text = "Zakres", Padding = new(10), TabStop = false };
+    private readonly Panel reviewPage = new() { Text = "Podgląd", Padding = new(10), TabStop = false };
+    private readonly Panel windowsPage = new() { Text = "Windows", Padding = new(10), TabStop = false };
     private readonly Dictionary<string, CheckBox> categories = new(StringComparer.Ordinal);
+    private Action? fitCategoryList;
     private readonly Label categoryHelp = new() { AutoSize = true, Margin = new(3, 7, 3, 7) };
     private readonly Label scopeCount = new() { AutoSize = true, UseMnemonic = false, Margin = new(3, 5, 3, 5) };
     private readonly Label reviewCount = new() { AutoSize = true, UseMnemonic = false, Margin = new(3, 5, 3, 5) };
@@ -27,7 +28,7 @@ internal sealed partial class MainForm : ThemedForm
     };
     private readonly CheckBox emptyFolders = new()
     {
-        Text = "Usuń również stare puste podfoldery w wybranych lokalizacjach", AutoSize = true
+        Text = "Uwzględnij stare puste podfoldery", AutoSize = true
     };
     private readonly TextBox report = new()
     {
@@ -87,7 +88,7 @@ internal sealed partial class MainForm : ThemedForm
         AutoScaleMode = AutoScaleMode.Font;
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new(930, 770);
-        MinimumSize = new(730, 580);
+        MinimumSize = new(600, 540);
 
         var layout = SingleColumnGrid(6);
         layout.Padding = new(10);
@@ -98,8 +99,8 @@ internal sealed partial class MainForm : ThemedForm
         layout.RowStyles.Add(reportHeight);
         layout.RowStyles.Add(new(SizeType.AutoSize));
         tabs.TabIndex = 0;
-        tabs.TabPages.AddRange([filesPage, reviewPage, windowsPage]);
-        tabs.Selecting += (_, e) => e.Cancel = scanning is not null && e.TabPage != filesPage;
+        tabs.SetPages([filesPage, reviewPage, windowsPage]);
+        tabs.CanSelectPage = page => scanning is null || page == filesPage;
         BuildFiles(preferences);
         BuildReview();
         BuildWindows();
@@ -184,7 +185,7 @@ internal sealed partial class MainForm : ThemedForm
         page.RowStyles.Add(new(SizeType.AutoSize));
         page.RowStyles.Add(new(SizeType.AutoSize));
         page.RowStyles.Add(new(SizeType.AutoSize));
-        var intro = Caption("Wybierz kategorie, zamknij wskazane aplikacje i naciśnij Dalej lub F5, żeby zobaczyć podgląd.");
+        var intro = Caption("Wybierz kategorie. Dalej lub F5 uruchamia podgląd.");
         page.Controls.Add(intro, 0, 0);
         var selection = Buttons();
         selectCategories = Button("Zaznacz w&szystko", (_, _) => SetCategoryChecks(true));
@@ -192,9 +193,8 @@ internal sealed partial class MainForm : ThemedForm
         selection.Controls.AddRange([selectCategories, clearCategories, scopeCount]);
         page.Controls.Add(selection, 0, 1);
         var scroller = new Panel { Dock = DockStyle.Fill, AutoScroll = true, TabStop = false };
-        var list = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2 };
-        list.ColumnStyles.Add(new(SizeType.Percent, 50));
-        list.ColumnStyles.Add(new(SizeType.Percent, 50));
+        var list = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1 };
+        list.ColumnStyles.Add(new(SizeType.Percent, 100));
         for (int i = 0; i < CleanupCatalog.Categories.Length; i++)
         {
             CleanupCategory category = CleanupCatalog.Categories[i];
@@ -216,11 +216,39 @@ internal sealed partial class MainForm : ThemedForm
             };
             box.Enter += (_, _) => ShowCategoryDescription(category.Id);
             box.MouseEnter += (_, _) => ShowCategoryDescription(category.Id);
-            box.MaximumSize = new(460, 0);
-            box.AutoEllipsis = true;
-            list.Controls.Add(box, i % 2, i / 2);
+            list.Controls.Add(box, 0, i);
         }
         scroller.Controls.Add(list);
+        fitCategoryList = () =>
+        {
+            int width = Math.Max(1, scroller.ClientSize.Width - SystemInformation.VerticalScrollBarWidth);
+            int longest = CleanupCatalog.Categories.Where(IsAvailable)
+                .Select(category => categories[category.Id])
+                .Max(box => TextRenderer.MeasureText(box.Text, box.Font).Width + LogicalToDeviceUnits(24) + box.Margin.Horizontal);
+            int columns = width >= 2 * longest ? 2 : 1;
+            list.SuspendLayout();
+            try
+            {
+                if (list.ColumnCount != columns)
+                {
+                    list.ColumnCount = columns;
+                    list.RowCount = (categories.Count + columns - 1) / columns;
+                    list.ColumnStyles.Clear();
+                    for (int i = 0; i < columns; i++)
+                        list.ColumnStyles.Add(new(SizeType.Percent, 100f / columns));
+                    int index = 0;
+                    foreach (CheckBox box in categories.Values)
+                    {
+                        list.SetCellPosition(box, new TableLayoutPanelCellPosition(index % columns, index / columns));
+                        index++;
+                    }
+                }
+                foreach (CheckBox box in categories.Values)
+                    box.MaximumSize = new(Math.Max(1, width / columns - box.Margin.Horizontal), 0);
+            }
+            finally { list.ResumeLayout(); }
+        };
+        scroller.ClientSizeChanged += (_, _) => fitCategoryList();
         page.Controls.Add(scroller, 0, 2);
         page.Controls.Add(categoryHelp, 0, 3);
         page.SizeChanged += (_, _) =>
@@ -383,6 +411,7 @@ internal sealed partial class MainForm : ThemedForm
             box.AccessibleDescription = preferences.ShowDescriptions ? CleanupDescriptions.For(category.Id) : null;
         }
         categoryHelp.Visible = preferences.ShowDescriptions;
+        fitCategoryList?.Invoke();
         UpdateScopeCount();
         UpdateReview();
         ShowCategoryDescription(CleanupCatalog.Categories.Any(category => category.Id == explainedCategory && IsAvailable(category))
@@ -428,13 +457,13 @@ internal sealed partial class MainForm : ThemedForm
         var actions = ActionRows(windowsPage, "Wybierz operację Windows.");
 
         firstWindows = AddAction(actions, "&Oczyszczanie plików systemowych…",
-            "Sprzątaczka sprawdzi kategorie Oczyszczania dysku Windows i pokaże rozmiary przed wyborem.",
+            "Sprawdza kategorie Windows i podaje rozmiary przed wyborem.",
             async (_, _) => await DiskCleanupWizard());
         AddAction(actions, "Win&SxS — analizuj i wyczyść…",
-            "DISM pokaże liczbę pakietów, rozmiar magazynu i zalecenie. Czyszczenie potwierdzasz po analizie.",
+            "DISM pokazuje rozmiar i zalecenie przed potwierdzeniem.",
             async (_, _) => await DismWizard());
         AddAction(actions, "Wyczyść ca&che Windows Update…",
-            "Usuwa nieprzypięty cache Optymalizacji dostarczania. Stare składniki aktualizacji obsługują DISM i Oczyszczanie dysku.",
+            "Usuwa nieprzypięty cache Optymalizacji dostarczania.",
             async (_, _) =>
             {
                 if (!busy && Confirm(T("Wyczyścić nieprzypięty cache pobrań Optymalizacji dostarczania?",
@@ -443,7 +472,7 @@ internal sealed partial class MainForm : ThemedForm
                         () => RunCommand(SystemTools.DeliveryCache, measureSpace: true), persist: true);
             });
         AddAction(actions, "Pun&kty przywracania…",
-            "Wyświetla punkty przywracania Windows i pozwala usunąć zaznaczone. Najnowszy jest pierwszy.",
+            "Pokazuje punkty do wyboru. Najnowszy jest pierwszy.",
             async (_, _) => await RestorePoints());
     }
 
@@ -466,16 +495,19 @@ internal sealed partial class MainForm : ThemedForm
     private static FlowLayoutPanel Buttons() =>
         new() { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true };
 
-    private static TableLayoutPanel ActionRows(TabPage page, string description)
+    private static TableLayoutPanel ActionRows(Panel page, string description)
     {
         var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, TabStop = false };
-        var rows = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, RowCount = 1 };
-        rows.ColumnStyles.Add(new(SizeType.AutoSize));
+        var rows = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 1 };
         rows.ColumnStyles.Add(new(SizeType.Percent, 100));
         var intro = Caption(description);
-        intro.MaximumSize = new(620, 0);
         rows.Controls.Add(intro, 0, 0);
-        rows.SetColumnSpan(intro, 2);
+        rows.ClientSizeChanged += (_, _) =>
+        {
+            int width = Math.Max(1, rows.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 8);
+            foreach (Label label in rows.Controls.OfType<Label>())
+                label.MaximumSize = new(width, 0);
+        };
         scroll.Controls.Add(rows);
         page.Controls.Add(scroll);
         return rows;
@@ -483,13 +515,14 @@ internal sealed partial class MainForm : ThemedForm
 
     private static Button AddAction(TableLayoutPanel rows, string text, string description, EventHandler click)
     {
-        int index = rows.RowCount++;
+        int index = rows.RowCount;
+        rows.RowCount += 2;
         var button = Button(text, click);
         button.AccessibleDescription = description;
         var label = Caption(description);
-        label.MaximumSize = new(385, 0);
+        label.Margin = new(3, 0, 3, 8);
         rows.Controls.Add(button, 0, index);
-        rows.Controls.Add(label, 1, index);
+        rows.Controls.Add(label, 0, index + 1);
         return button;
     }
 
@@ -501,7 +534,7 @@ internal sealed partial class MainForm : ThemedForm
             return firstWindows;
         if (showFiles.Enabled)
             return showFiles;
-        return tabs;
+        return tabs.SelectedHeader;
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
@@ -515,6 +548,11 @@ internal sealed partial class MainForm : ThemedForm
         }
         switch (keyData)
         {
+            case Keys.Control | Keys.Tab:
+            case Keys.Control | Keys.Shift | Keys.Tab:
+                if (!busy)
+                    tabs.MoveHeader((keyData & Keys.Shift) == 0 ? 1 : -1);
+                return true;
             case Keys.F6:
                 if (report.Focused && tabs.Enabled)
                     FirstOption().Focus();

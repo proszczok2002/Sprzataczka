@@ -22,6 +22,8 @@ internal static class Checks
         {
             if (args.Contains("--keyboard") || args.Contains("--keyboard-en"))
                 Keyboard(folder, args.Contains("--keyboard-en"));
+            else if (args is ["--navigation"] or ["--navigation-en"])
+                VerifyNavigation(folder, args[0] == "--navigation-en");
             else if (args.Contains("--matrix"))
                 VerifyUiMatrix(folder);
             else if (args is ["--update-public", string released])
@@ -326,7 +328,7 @@ internal static class Checks
                 var first = controls.OfType<CheckBox>().First();
                 var advancedFile = controls.OfType<CheckBox>().Single(box => box.Text.Contains(english ? "user temp folders" : "tempach użytkownika"));
                 var report = controls.OfType<TextBox>().Single(box => box.Multiline && box.ReadOnly);
-                var tabs = controls.OfType<TabControl>().Single();
+                var tabs = controls.OfType<WizardTabs>().Single();
                 var clean = controls.OfType<Button>().Single(button => button.Text.Contains("(F8)"));
                 var fileList = controls.OfType<Button>().Single(button => button.Text.Contains(english ? "files and sizes" : "plików i rozmiarów"));
                 Button[] scopeButtons = Descendants(tabs.TabPages[0]).OfType<Button>().ToArray();
@@ -338,7 +340,8 @@ internal static class Checks
                 Assert(GetForegroundWindow() == form.Handle, "fixture foreground window");
                 Assert(Screen.FromControl(form).WorkingArea.Contains(form.Bounds), "wizard fits the screen work area");
                 Assert(first.Focused && first.AccessibilityObject.Role == AccessibleRole.CheckButton, "initial checkbox focus and role");
-                Assert(form.Text == "Sprzątaczka 1.0" && tabs.TabCount == 3, "plain title and no history tab");
+                Assert(form.Text == $"Sprzątaczka {UpdateService.DisplayVersion(typeof(UpdateService).Assembly.GetName().Version!)}" &&
+                    tabs.TabCount == 3, "versioned title and no history tab");
                 Assert(!advancedFile.Visible && advancedFile.Checked && first.AccessibleDescription?.Length > 20,
                     "fresh scope hides and excludes saved advanced choices, with category descriptions");
                 Assert(selectAll.PointToScreen(Point.Empty).Y < first.PointToScreen(Point.Empty).Y,
@@ -526,7 +529,7 @@ internal static class Checks
                     report.Text.Contains(english ? "Files: 0." : "Pliki: 0."),
                     "empty scan reports zero and offers no cleanup");
                 await Key("{F8}{F6}");
-                Assert(tabs.Focused && tabs.SelectedIndex == 1, "empty review explains F8 and F6 returns to the tabs");
+                Assert(tabs.HeaderFocused && tabs.SelectedIndex == 1, "empty review explains F8 and F6 returns to the tabs");
 
                 using var changeSettings = new System.Windows.Forms.Timer { Interval = 650 };
                 bool settingsMnemonics = false;
@@ -548,10 +551,8 @@ internal static class Checks
                     choices[2].SelectedIndex = 2;
                     options[2].Checked = false;
                     Button[] settingsButtons = Descendants(settings).OfType<Button>().ToArray();
-                    var destinations = settingsButtons.Select(button => button.AccessibleDescription).ToArray();
                     settingsUpdateControls = !choices[2].Enabled &&
-                        destinations.Contains(UpdateService.Repository) && destinations.Contains("https://proszczok.pl/") &&
-                        destinations.Contains("https://paypal.me/proszczok") && destinations.Contains("https://revolut.me/r_rosiejka") &&
+                        SupportButtons(settings).Length == 4 &&
                         settingsButtons.All(FitsParentControls);
                     SendKeys.SendWait("{ENTER}");
                 };
@@ -586,6 +587,97 @@ internal static class Checks
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
     }
 
+    private static void VerifyNavigation(string folder, bool english)
+    {
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        var defaults = PortableSettings.Defaults with { Language = english ? "en" : "pl", ShowAdvanced = true };
+        defaults.Save(folder);
+        var engine = new CleanupEngine(Locations(folder), Path.Combine(folder, "test-install"), _ => false);
+        using var form = new MainForm(engine, folder);
+        var tabs = Descendants(form).OfType<WizardTabs>().Single();
+        Exception? failure = null;
+        form.Shown += async (_, _) =>
+        {
+            try
+            {
+                string? screens = Environment.GetEnvironmentVariable("SPRZATACZKA_CAPTURES");
+                Activate(form.Handle);
+                await Task.Delay(500);
+                form.Size = form.MinimumSize;
+                await Task.Delay(150);
+                Assert(GetForegroundWindow() == form.Handle && tabs.SelectedHeader.Focus(), "focus reaches the tab strip");
+                VerifyTabHeaders(tabs, "compact window");
+                await Task.Delay(350);
+                Capture(form, screens, "01-compact-scope");
+                await Key("{RIGHT}");
+                Assert(tabs.SelectedIndex == 1, "Right selects Preview");
+                await Key("{RIGHT}");
+                Assert(tabs.SelectedIndex == 2, "Right selects Windows");
+                Capture(form, screens, "02-compact-windows");
+                await Key("{LEFT}");
+                Assert(tabs.SelectedIndex == 1, "Left goes back to Preview");
+                await Key("{LEFT}");
+                Assert(tabs.SelectedIndex == 0, "Left goes back to Scope");
+                var categories = Descendants(tabs.TabPages[0]).OfType<CheckBox>().Where(box => box.Text !=
+                    UiText.Get("Uwzględnij stare puste podfoldery")).ToArray();
+                CheckBox lastCategory = categories[^1];
+                Assert(lastCategory.Focus() && FitsParentControls(lastCategory),
+                    "the last category scrolls into view at compact size");
+                using var larger = new Font(tabs.Font.FontFamily, 14f);
+                Font original = tabs.Font;
+                tabs.Font = larger;
+                VerifyTabHeaders(tabs, "larger tab font");
+                Capture(form, screens, "03-larger-tab-labels");
+                tabs.Font = original;
+
+                using var settings = new SettingsDialog(defaults, _ => Task.FromResult<ReleaseUpdate?>(null));
+                settings.Show(form);
+                Activate(settings.Handle);
+                await Task.Delay(400);
+                Button[] links = SupportButtons(settings);
+                Assert(links.Length == 4 && links.All(FitsParentControls), "all four support buttons fit");
+                foreach (Button link in links)
+                {
+                    Assert(link.AccessibilityObject.Role == AccessibleRole.PushButton && link.Focus(), "support button is focusable");
+                    await Task.Delay(380);
+                }
+                Capture(settings, screens, "04-support");
+                Console.WriteLine("PASS — compact tab labels, larger font, arrow navigation and support buttons without spoken URLs");
+            }
+            catch (Exception ex) { failure = ex; }
+            finally { form.Close(); }
+        };
+        Application.Run(form);
+        if (failure is not null)
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+    }
+
+    private static Button[] SupportButtons(Control settings)
+    {
+        Button[] links = Descendants(settings).OfType<Button>().Where(button => button.Tag is string).ToArray();
+        var destinations = links.Select(button => (string)button.Tag!).ToHashSet(StringComparer.Ordinal);
+        Assert(destinations.SetEquals([UpdateService.Repository, "https://proszczok.pl/",
+            "https://paypal.me/proszczok", "https://revolut.me/r_rosiejka"])
+            && links.All(button => string.IsNullOrEmpty(button.AccessibilityObject.Description)), "support destinations do not become accessibility descriptions");
+        return links;
+    }
+
+    private static void VerifyTabHeaders(WizardTabs tabs, string variant)
+    {
+        for (int i = 0; i < tabs.TabCount; i++)
+        {
+            Control header = tabs.HeaderAt(i);
+            Size text = TextRenderer.MeasureText(tabs.TabPages[i].Text, header.Font, Size.Empty,
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+            Assert(FitsParentControls(header) && header.ClientSize.Width >= text.Width + 8 &&
+                header.ClientSize.Height >= text.Height + 4, variant + " full tab caption " + tabs.TabPages[i].Text);
+            Assert(header.AccessibilityObject.Role == AccessibleRole.PageTab && header.AccessibilityObject.Name == tabs.TabPages[i].Text,
+                variant + " individual tab role " + tabs.TabPages[i].Text);
+        }
+    }
+
     private static void VerifyUiMatrix(string folder)
     {
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
@@ -612,7 +704,8 @@ internal static class Checks
             Application.DoEvents();
             form.Size = form.MinimumSize;
             Application.DoEvents();
-            var tabs = Descendants(form).OfType<TabControl>().Single();
+            var tabs = Descendants(form).OfType<WizardTabs>().Single();
+            VerifyTabHeaders(tabs, variant);
             var scope = tabs.TabPages[0];
             var boxes = Descendants(scope).OfType<CheckBox>().ToArray();
             var bulk = Descendants(scope).OfType<Button>().Where(button => button.Text == UiText.Get("Zaznacz w&szystko")
@@ -633,7 +726,7 @@ internal static class Checks
             all.PerformClick();
             Assert(boxes.Take(boxes.Length - 1).Where(box => box.Visible).All(box => box.Checked) && !emptyFolders.Checked,
                 variant + " selects only visible categories and preserves separate folder option");
-            foreach (TabPage page in tabs.TabPages)
+            foreach (Panel page in tabs.TabPages)
             {
                 tabs.SelectedTab = page;
                 VerifyMnemonics(form, variant + " " + page.Text);
@@ -644,7 +737,7 @@ internal static class Checks
             settingsDialog.Show(form);
             Application.DoEvents();
             Button[] settingsButtons = Descendants(settingsDialog).OfType<Button>().ToArray();
-            Assert(settingsButtons.Count(button => button.AccessibleDescription?.StartsWith("https://", StringComparison.Ordinal) == true) == 4
+            Assert(SupportButtons(settingsDialog).Length == 4
                 && settingsButtons.All(FitsParentControls), variant + " visible settings, update and support buttons");
             VerifyMnemonics(settingsDialog, variant + " Settings");
             variants++;

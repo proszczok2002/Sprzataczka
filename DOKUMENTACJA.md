@@ -1,4 +1,4 @@
-# Sprzątaczka 1.0
+# Sprzątaczka 1.01
 
 Sprzątaczka to przenośny kreator porządków dla Windows 10 i 11 x64. Wybierasz zakres, sprawdzasz podgląd i decydujesz, czy usunąć rozpoznane pozycje. Narzędzia konserwacji Windows uruchamiasz na osobnym etapie.
 
@@ -7,7 +7,7 @@ Sprzątaczka to przenośny kreator porządków dla Windows 10 i 11 x64. Wybieras
 1. Rozpakuj paczkę do własnego katalogu z prawem zapisu i otwórz **Sprzątaczka.exe**. Windows poprosi o uprawnienia administratora przy starcie, jeżeli proces uruchamiający jeszcze ich nie ma. Po zatwierdzeniu używasz jednego okna Sprzątaczki.
 2. Na stronie **Zakres** przejdź klawiszem Tab po kategoriach. Spacja zmienia stan pola wyboru. Nad listą są **Zaznacz wszystko**, **Odznacz wszystko** i licznik widocznych kategorii. W razie potrzeby zamknij wskazane aplikacje, także ich procesy działające w tle. Przed szerszym czyszczeniem tempów zamknij instalatory i zapisz otwarte dokumenty.
 3. Wybierz **Dalej** albo naciśnij **F5**. Analiza podaje liczbę plików i folderów, rozmiar, lokalizacje i pominięcia. **Escape** anuluje skanowanie.
-4. W **Podglądzie i czyszczeniu** widać liczbę pozycji i rozmiar plików, które aktualnie wybierasz do usunięcia. Początkowo zaznaczone są wszystkie wyniki skanu. W **Liście plików i rozmiarów** możesz zmieniać zaznaczenia spacją i zapisać je przyciskiem **Zastosuj wybór**. **Anuluj** przywraca wybór sprzed otwarcia listy. Przyciski zbiorcze obejmują wszystkie strony listy. Tab z listy prowadzi do pola z pełną ścieżką, kategorią i rozmiarem w bajtach.
+4. W **Podglądzie** widać liczbę pozycji i rozmiar plików, które aktualnie wybierasz do usunięcia. Początkowo zaznaczone są wszystkie wyniki skanu. W **Liście plików i rozmiarów** możesz zmieniać zaznaczenia spacją i zapisać je przyciskiem **Zastosuj wybór**. **Anuluj** przywraca wybór sprzed otwarcia listy. Przyciski zbiorcze obejmują wszystkie strony listy. Tab z listy prowadzi do pola z pełną ścieżką, kategorią i rozmiarem w bajtach.
 5. **Wyczyść zaznaczone** lub **F8** otwiera potwierdzenie z kategoriami, przykładowymi folderami, liczbą pozycji i sumą rozmiarów plików. Pełne ścieżki są w oknie **Lista plików i rozmiarów**. Enter po otwarciu domyślnie wybiera **Nie**. Raport z analizy zawiera sumy całego skanu. Raport po czyszczeniu podaje wynik dla pozycji wybranych do usunięcia.
 6. Po wykonaniu Sprzątaczka podaje wynik i stan restartu. Raport trafia do katalogu `raporty` obok programu. W oknie są pierwsze pozycje długich list, plik tekstowy zawiera także ich dalszy ciąg. Każdy automatyczny raport można powiązać z logiem przez nazwę zapisaną w katalogu `diagnostyka`.
 
@@ -41,6 +41,7 @@ Przy braku dostępu, blokadzie, zmianie pliku po analizie albo niepustym folderz
 | Spacja | Zmiana zaznaczenia pola wyboru. |
 | Ctrl+A, Ctrl+Shift+A | Zaznacz wszystko i odznacz wszystko w bieżącym wyborze. Gdy fokus jest na raporcie lub polu szczegółów, Ctrl+A zaznacza tekst. |
 | Ctrl+Tab, Ctrl+Shift+Tab | Przejście między stronami kreatora. |
+| Strzałka w lewo i w prawo | Zmiana strony po przejściu fokusem na zakładki. |
 | F5 | Analiza bieżącego zakresu na stronie Zakres lub Podgląd. |
 | Escape | Anulowanie skanowania albo zamknięcie okna dialogowego. |
 | F6 | Przełączenie między raportem a główną kontrolką bieżącej strony. |
@@ -147,7 +148,7 @@ Przy wydaniu zmień wersję w projekcie, przygotuj opis z sekcjami `## Polski` i
 1. Extract the portable package to a writable folder and run **Sprzątaczka.exe**. Approve the Windows administrator prompt at startup if shown. System operations then run in the same window.
 2. Open **Ustawienia** (Settings), select **English**, choose your theme, and optionally show advanced categories or toggle category descriptions. Save to remember your checks.
 3. Select categories on **Scope**. Close the apps listed by the scan. Use **Next** or **F5** for the preview.
-4. Review the number and size of selected items. Open **List of files and sizes** to toggle individual items with Space, then choose **Apply selection**. Bulk actions affect every page. Press **F8** to confirm cleanup of the selected items. Enter on the default confirmation selects **No**.
+4. In **Preview**, review the number and size of selected items. Open **List of files and sizes** to toggle individual items with Space, then choose **Apply selection**. Bulk actions affect every page. Press **F8** to confirm cleanup of the selected items. Enter on the default confirmation selects **No**.
 5. Use **Windows** to scan and select system cleanup categories, review and confirm DISM, or manage restore points. The footer opens operation reports in `raporty` and diagnostic logs in `diagnostyka`.
 
 If a browser, mail client or another recognized app is running, Sprzątaczka identifies the process and skips its cache. Close the app and its background process, then scan again. The confirmation shows categories, example folders and the selected file size. The report lists paths and reasons for skipped items.

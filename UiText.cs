@@ -27,9 +27,9 @@ internal static class UiText
 
     private static readonly Dictionary<string, string> Labels = new(StringComparer.Ordinal)
     {
-        ["Zakładki Sprzątaczki"] = "Sprzątaczka steps",
+        ["Zakładki Sprzątaczki"] = "Sprzątaczka tabs",
         ["Zakres"] = "Scope",
-        ["Podgląd i czyszczenie"] = "Preview and cleanup",
+        ["Podgląd"] = "Preview",
         ["&Dalej"] = "&Next",
         ["&Wstecz"] = "&Back",
         ["&Ustawienia…"] = "&Settings…",
@@ -43,28 +43,25 @@ internal static class UiText
         ["Minimalny wiek plików w dn&iach"] = "Minimum file age in &days",
         ["Minimalny wiek plików w dniach"] = "Minimum file age in days",
         ["0 obejmuje też bieżący cache."] = "0 includes current cache.",
-        ["Usuń również stare puste podfoldery w wybranych lokalizacjach"] = "Also remove old empty subfolders in the selected locations",
+        ["Uwzględnij stare puste podfoldery"] = "Include old empty subfolders",
         ["&Analizuj (F5)"] = "Anal&yze (F5)",
         ["Zaznacz w&szystko"] = "Select &all",
         ["&Odznacz wszystko"] = "C&lear all",
         ["Lista &plików i rozmiarów…"] = "List of &files and sizes…",
         ["Wy&czyść zaznaczone (F8)…"] = "Clean selected &items (F8)…",
         ["Anu&luj analizę"] = "Cance&l scan",
-        ["Wybierz kategorie, zamknij wskazane aplikacje i naciśnij Dalej lub F5, żeby zobaczyć podgląd."] =
-            "Choose categories, close the listed apps and press Next or F5 to preview.",
+        ["Wybierz kategorie. Dalej lub F5 uruchamia podgląd."] = "Choose categories. Press Next or F5 to preview.",
         ["Wybierz operację Windows."] = "Choose a Windows operation.",
         ["&Oczyszczanie plików systemowych…"] = "Clean s&ystem files…",
-        ["Sprzątaczka sprawdzi kategorie Oczyszczania dysku Windows i pokaże rozmiary przed wyborem."] =
-            "Sprzątaczka scans Windows Disk Cleanup categories and displays their sizes before selection.",
+        ["Sprawdza kategorie Windows i podaje rozmiary przed wyborem."] =
+            "Scans Windows categories and shows their sizes before selection.",
         ["Win&SxS — analizuj i wyczyść…"] = "WinS&xS — analyze and clean…",
-        ["DISM pokaże liczbę pakietów, rozmiar magazynu i zalecenie. Czyszczenie potwierdzasz po analizie."] =
-            "DISM shows the package count, store size and recommendation. You confirm cleanup after analysis.",
+        ["DISM pokazuje rozmiar i zalecenie przed potwierdzeniem."] =
+            "DISM shows the size and recommendation before confirmation.",
         ["Wyczyść ca&che Windows Update…"] = "Clear &Windows Update cache…",
-        ["Usuwa nieprzypięty cache Optymalizacji dostarczania. Stare składniki aktualizacji obsługują DISM i Oczyszczanie dysku."] =
-            "Removes the unpinned Delivery Optimization cache. Use DISM or Disk Cleanup for superseded update components.",
+        ["Usuwa nieprzypięty cache Optymalizacji dostarczania."] = "Removes the unpinned Delivery Optimization cache.",
         ["Pun&kty przywracania…"] = "Restore po&ints…",
-        ["Wyświetla punkty przywracania Windows i pozwala usunąć zaznaczone. Najnowszy jest pierwszy."] =
-            "Lists Windows restore points. You can remove selected points. The newest appears first.",
+        ["Pokazuje punkty do wyboru. Najnowszy jest pierwszy."] = "Lists restore points for selection. The newest comes first.",
         ["Punkty przywracania — Sprzątaczka"] = "Restore points — Sprzątaczka",
         ["Punkty przywracania"] = "Restore points",
         ["Najnowszy punkt jest pierwszy. Control i spacja zmieniają zaznaczenie. Użyj Ctrl+A lub Ctrl+Shift+A dla całej listy."] =

@@ -37,8 +37,8 @@ internal static class Appearance
             button.FlatAppearance.MouseOverBackColor = dark ? Highlight : Color.Empty;
             button.FlatAppearance.MouseDownBackColor = dark ? Field : Color.Empty;
         }
-        if (control is WizardTabs tabs)
-            tabs.SetDark(dark);
+        if (control is WizardTabs.Header header)
+            header.ApplyPalette(dark);
         if (control is not ProgressBar)
         {
             control.BackColor = dark ? (isField ? Field : control is Button ? ButtonSurface : Surface)
@@ -175,55 +175,6 @@ internal class ThemedForm : Form
         base.WndProc(ref message);
         if (systemThemeChanged && ActiveTheme == "system")
             OnSystemColorsChanged(EventArgs.Empty);
-    }
-}
-
-internal sealed class WizardTabs : TabControl
-{
-    private bool dark;
-
-    internal void SetDark(bool value)
-    {
-        if (dark == value)
-            return;
-        dark = value;
-        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, value);
-        Invalidate();
-    }
-
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        if (!dark)
-        {
-            base.OnPaint(e);
-            return;
-        }
-        e.Graphics.Clear(ThemePalette.Surface);
-        using var border = new Pen(ThemePalette.Border);
-        using var active = new SolidBrush(ThemePalette.Highlight);
-        using var inactive = new SolidBrush(ThemePalette.Field);
-        Rectangle page = Rectangle.Inflate(DisplayRectangle, 3, 3);
-        e.Graphics.DrawRectangle(border, page);
-        for (int i = 0; i < TabCount; i++)
-        {
-            Rectangle bounds = GetTabRect(i);
-            bool selected = i == SelectedIndex;
-            e.Graphics.FillRectangle(selected ? active : inactive, bounds);
-            e.Graphics.DrawRectangle(border, bounds.X, bounds.Y, bounds.Width - 1, bounds.Height - 1);
-            Rectangle label = Rectangle.Inflate(bounds, -4, -2);
-            TextRenderer.DrawText(e.Graphics, TabPages[i].Text, Font, label,
-                TabPages[i].Enabled ? ThemePalette.Text : ThemePalette.Border,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-            if (selected && Focused && ShowFocusCues)
-                ControlPaint.DrawFocusRectangle(e.Graphics, label, ThemePalette.Text, ThemePalette.Highlight);
-        }
-    }
-
-    protected override void OnSelectedIndexChanged(EventArgs e)
-    {
-        base.OnSelectedIndexChanged(e);
-        if (dark)
-            Invalidate();
     }
 }
 
@@ -381,10 +332,10 @@ internal sealed class SettingsDialog : ThemedForm
 
         void AddDestination(string title, string url, int column, int row)
         {
-            var button = new Button { Text = title, AutoSize = true, AccessibleDescription = url };
+            var button = new Button { Text = title, AutoSize = true, Tag = url };
             button.Click += (_, _) =>
             {
-                try { SystemTools.OpenUri(url); }
+                try { SystemTools.OpenUri((string)button.Tag!); }
                 catch (Exception ex) when (CleanupPaths.IsFileError(ex))
                 {
                     using var error = new ThemedPrompt(Text,

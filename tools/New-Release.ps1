@@ -10,7 +10,9 @@ $runtime = $settings.PortableRuntimeVersion
 $output = [IO.Path]::GetFullPath([IO.Path]::Combine((Get-Location).ProviderPath, $OutputDirectory))
 $publish = Join-Path $root ('obj\publish-' + [Guid]::NewGuid().ToString('N'))
 $baseName = 'Sprzataczka'
-$displayVersion = if ($version.Build -eq 0) { $version.ToString(2) } else { $version.ToString(3) }
+$displayVersion = if ($version.Build -eq 0) { $version.ToString(2) }
+    elseif ($version.Minor -eq 0) { '{0}.{1:00}' -f $version.Major, $version.Build }
+    else { $version.ToString(3) }
 $zipName = "$baseName-$displayVersion-portable-win-x64.zip"
 $inputs = @('DOKUMENTACJA.md', 'LICENSE', 'THIRD-PARTY-NOTICES.txt')
 
