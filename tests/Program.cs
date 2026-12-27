@@ -34,7 +34,7 @@ internal static class Checks
                 VerifyRestoreTransport();
                 VerifySystemCleanupReporting();
                 UpdateChecks.Run(folder).GetAwaiter().GetResult();
-                VerifyDiagnosticPackage(folder);
+                VerifyDiagnosticIssue();
             }
             return 0;
         }
@@ -143,39 +143,33 @@ internal static class Checks
         Console.WriteLine("PASS — wynik Oczyszczania dysku i czysty raport rozmiarów cache aktualizacji");
     }
 
-    private static void VerifyDiagnosticPackage(string folder)
+    private static void VerifyDiagnosticIssue()
     {
-        string portable = Path.Combine(folder, "diagnostic-package");
-        string report = MakeFile(portable, @"raporty\raport-pasujacy.txt");
-        MakeFile(portable, @"raporty\raport-inny.txt");
-        MakeFile(portable, "ustawienia.json");
-        string log = MakeFile(portable, @"diagnostyka\sprzataczka-test.log");
-        File.AppendAllText(log, Environment.NewLine + "2026-12-27 11:00:00.001 +01:00  Report: raport-pasujacy.txt" +
-            Environment.NewLine + "2026-12-27 11:00:00.002 +01:00  Report: raport-../ustawienia.json.txt");
-        string package = Path.Combine(portable, "diagnostyka.zip");
-        DiagnosticShare.CreateZip(portable, log, package);
-        using (var zip = System.IO.Compression.ZipFile.OpenRead(package))
-            Assert(zip.Entries.Select(entry => entry.FullName).SequenceEqual([Path.GetFileName(log), Path.GetFileName(report)]),
-                "the ZIP contains only the chosen log and its linked report");
-        string standaloneLog = MakeFile(portable, @"diagnostyka\sprzataczka-bez-raportu.log");
-        DiagnosticShare.CreateZip(portable, standaloneLog, package);
-        using (var zip = System.IO.Compression.ZipFile.OpenRead(package))
-            Assert(zip.Entries.Single().FullName == Path.GetFileName(standaloneLog), "an interrupted scan can share just its log");
-        try
-        {
-            DiagnosticShare.CreateZip(portable, report, package);
-            throw new InvalidOperationException("Sharing accepted a file outside diagnostics.");
-        }
-        catch (IOException) { }
-        string mail = DiagnosticShare.MailDraft("test & log.zip");
-        Assert(mail.StartsWith($"mailto:{DiagnosticShare.Recipient}?subject=", StringComparison.Ordinal) &&
-            mail.Contains("test%20%26%20log.zip"), "the mail draft has a fixed recipient and escaped text");
-        using var settings = new SettingsDialog(PortableSettings.Defaults, portableFolder: portable);
-        Assert(FindSendButton(settings), "the Send logs button is available in settings");
-        Console.WriteLine("PASS — ZIP z powiązanym raportem i szkic wiadomości na adres autora");
+        string[] lines =
+        [
+            "2026-12-27 11:00:00.001 +01:00  Sprzątaczka 1.0.2.0 | 10.0.26300.0",
+            "2026-12-27 11:00:00.001 +01:00  Czyszczenie wybranych plików — trwa operacja.",
+            "2026-12-27 11:00:00.001 +01:00  Sprzątanie: 96%",
+            @"2026-12-27 11:00:00.001 +01:00  C:\Users\Osobisty\cache.txt — Inny proces ma otwarty plik.",
+            "2026-12-27 11:00:00.001 +01:00  Narzędzie Windows zwróciło błąd 87 (0x00000057).",
+            "2026-12-27 11:00:00.001 +01:00  Report: raport-osobisty.txt",
+            "2026-12-27 11:00:00.001 +01:00  Contact: test@example.com"
+        ];
+        string summary = DiagnosticShare.MakeSummary(lines);
+        string url = DiagnosticShare.IssueDraft(summary);
+        Assert(summary.Contains("1.0.2.0") && summary.Contains("96%") && summary.Contains("0x00000057") &&
+            summary.Contains("raport", StringComparison.OrdinalIgnoreCase), "typed troubleshooting data remains available");
+        string decoded = Uri.UnescapeDataString(url);
+        Assert(url.StartsWith(UpdateService.Repository + "/issues/new?title=", StringComparison.Ordinal) &&
+            url.Contains("96%25") && !decoded.Contains("Osobisty") && !decoded.Contains("example.com") &&
+            !decoded.Contains("raport-osobisty.txt"), "the public draft contains no source path, report name or email");
+        Assert(!DiagnosticShare.IssueDraft(null).Contains("Podsumowanie"), "a draft is available even without a saved log");
+        using var settings = new SettingsDialog(PortableSettings.Defaults, portableFolder: "test");
+        Assert(FindSendButton(settings), "the GitHub button is available in settings");
+        Console.WriteLine("PASS — podgląd zgłoszenia i URL GitHuba zawierają wyłącznie rozpoznaną diagnostykę");
 
         static bool FindSendButton(Control parent) => parent.Controls.Cast<Control>().Any(control =>
-            (control is Button && control.Text == "Wyślij lo&gi…") || FindSendButton(control));
+            (control is Button && control.Text == "Wyślij lo&gi na GitHub…") || FindSendButton(control));
     }
 
     private sealed class Counter<T> : IProgress<T>

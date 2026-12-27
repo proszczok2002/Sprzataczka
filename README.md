@@ -25,7 +25,7 @@ Ustawienia, znacznik ostatniego sprawdzenia, raporty i logi są w folderze progr
 
 ### Wsparcie i kontakt
 
-Przyciski wsparcia są także w **Ustawieniach**. Błędy można zgłaszać w [GitHub Issues](https://github.com/proszczok2002/Sprzataczka/issues). Jeśli dołączasz logi, sprawdź, czy ścieżki nie zawierają danych, których nie chcesz publikować.
+Przyciski wsparcia są także w **Ustawieniach**. **Wyślij logi na GitHub** pokazuje podsumowanie diagnostyki bez ścieżek z komputera i otwiera formularz, który możesz uzupełnić i zatwierdzić. [GitHub Issues](https://github.com/proszczok2002/Sprzataczka/issues)
 
 [Strona autora](https://proszczok.pl/) · [PayPal](https://paypal.me/proszczok) · [Revolut](https://revolut.me/r_rosiejka)
 

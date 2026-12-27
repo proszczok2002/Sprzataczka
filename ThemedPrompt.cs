@@ -5,7 +5,8 @@ internal sealed class ThemedPrompt : ThemedForm
     private readonly Button? acceptChoice;
     private readonly Button closeChoice;
 
-    internal ThemedPrompt(string title, string message, string theme, string? action = null, string? details = null)
+    internal ThemedPrompt(string title, string message, string theme, string? action = null, string? details = null,
+        string? detailsName = null)
     {
         Text = title;
         AccessibleRole = AccessibleRole.Dialog;
@@ -34,7 +35,7 @@ internal sealed class ThemedPrompt : ThemedForm
             layout.Controls.Add(new TextBox
             {
                 ReadOnly = true, Multiline = true, ScrollBars = ScrollBars.Vertical, Width = 490, Height = 190,
-                AccessibleName = UiText.T("Opis zmian", "Release notes"), Text = details
+                AccessibleName = detailsName ?? UiText.T("Opis zmian", "Release notes"), Text = details
             }, 0, 1);
         }
         var buttons = new FlowLayoutPanel { AutoSize = true, Anchor = AnchorStyles.Right, WrapContents = false };

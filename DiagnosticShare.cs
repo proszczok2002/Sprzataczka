@@ -1,133 +1,129 @@
-using System.Diagnostics;
-using System.IO.Compression;
+using System.Text.RegularExpressions;
 using static Sprzataczka.UiText;
 
 namespace Sprzataczka;
 
 internal static class DiagnosticShare
 {
-    internal const string Recipient = "rosiejkarobert@gmail.com";
+    private static readonly Regex Header = new(@"^Sprzątaczka (?<app>[0-9]{1,6}(?:\.[0-9]{1,6}){1,3}) \| (?<windows>[0-9]{1,6}(?:\.[0-9]{1,6}){1,3})$",
+        RegexOptions.CultureInvariant);
+    private static readonly Regex Progress = new(@": (?<value>[0-9]{1,3})%$", RegexOptions.CultureInvariant);
+    private static readonly Regex ErrorCode = new(@"\b0x[0-9A-Fa-f]{8}\b", RegexOptions.CultureInvariant);
+    private static readonly (string Polish, string English, string Label)[] Operations =
+    [
+        ("Trwa analiza plików", "Scanning files", "File scan"),
+        ("Czyszczenie wybranych plików", "Cleaning selected files", "File cleanup"),
+        ("Analiza plików systemowych", "Analyzing system files", "Disk Cleanup scan"),
+        ("Czyszczenie plików systemowych", "Cleaning system files", "Disk Cleanup"),
+        ("Analiza magazynu WinSxS", "Analyzing the WinSxS component store", "DISM analysis"),
+        ("Czyszczenie magazynu WinSxS", "Cleaning the WinSxS component store", "DISM cleanup"),
+        ("Czyszczenie cache aktualizacji", "Cleaning the update cache", "Delivery Optimization"),
+        ("Odczyt punktów przywracania", "Reading restore points", "Restore points"),
+        ("Pobieranie aktualizacji Sprzątaczki", "Downloading the Sprzątaczka update", "App update")
+    ];
 
     internal static void Open(Form owner, string portableFolder, string theme)
     {
-        string title = T("Wyślij logi", "Send logs");
-        string diagnostics = Path.Combine(portableFolder, "diagnostyka");
+        string title = T("Wyślij logi na GitHub", "Send logs to GitHub");
+        string diagnostics = Path.GetFullPath(Path.Combine(portableFolder, "diagnostyka"));
         try
         {
             string? latest = Directory.Exists(diagnostics)
                 ? Directory.EnumerateFiles(diagnostics, "sprzataczka-*.log").Max(StringComparer.OrdinalIgnoreCase) : null;
-            if (latest is null)
+            string? summary = null;
+            if (latest is not null)
             {
-                Show(T("Brak logów diagnostycznych. Uruchom analizę lub czyszczenie, żeby utworzyć log.",
-                    "There are no diagnostic logs. Run a scan or cleanup to create one."));
-                return;
+                using var chooseLog = new OpenFileDialog
+                {
+                    Title = T("Wybierz log sprzątania", "Choose a cleanup log"),
+                    Filter = T("Logi Sprzątaczki|sprzataczka-*.log", "Sprzątaczka logs|sprzataczka-*.log"),
+                    InitialDirectory = diagnostics, FileName = Path.GetFileName(latest), CheckFileExists = true
+                };
+                if (chooseLog.ShowDialog(owner) != DialogResult.OK)
+                    return;
+
+                string path = Path.GetFullPath(chooseLog.FileName);
+                if (!string.Equals(Path.GetDirectoryName(path), diagnostics, StringComparison.OrdinalIgnoreCase) ||
+                    !Path.GetFileName(path).StartsWith("sprzataczka-", StringComparison.OrdinalIgnoreCase) ||
+                    !Path.GetExtension(path).Equals(".log", StringComparison.OrdinalIgnoreCase) || !CleanupPaths.HasPlainAncestors(path))
+                    throw new IOException(T("Wybierz log z folderu diagnostyka obok Sprzątaczki.",
+                        "Choose a log from the diagnostic folder beside Sprzątaczka."));
+                summary = MakeSummary(File.ReadLines(path));
             }
 
-            using var chooseLog = new OpenFileDialog
-            {
-                Title = T("Wybierz log sprzątania", "Choose a cleanup log"),
-                Filter = T("Logi Sprzątaczki|sprzataczka-*.log", "Sprzątaczka logs|sprzataczka-*.log"),
-                InitialDirectory = diagnostics, FileName = Path.GetFileName(latest), CheckFileExists = true
-            };
-            if (chooseLog.ShowDialog(owner) != DialogResult.OK)
-                return;
-
-            using var save = new SaveFileDialog
-            {
-                Title = T("Zapisz paczkę z logiem i raportem", "Save the log and report package"),
-                Filter = T("Archiwum ZIP (*.zip)|*.zip", "ZIP archive (*.zip)|*.zip"),
-                InitialDirectory = portableFolder, DefaultExt = "zip", AddExtension = true,
-                FileName = $"Sprzataczka-diagnostyka-{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.zip"
-            };
-            if (save.ShowDialog(owner) != DialogResult.OK)
-                return;
-
-            CreateZip(portableFolder, chooseLog.FileName, save.FileName);
-            string fileName = Path.GetFileName(save.FileName);
-            using var openMail = new ThemedPrompt(title, T(
-                $"Zapisano {fileName}. Log i raport mogą zawierać nazwy i ścieżki z Twojego konta. Sprawdź paczkę przed wysłaniem. Szkic będzie zaadresowany do {Recipient}. Dołącz ZIP w poczcie.",
-                $"Saved {fileName}. The log and report may contain names and paths from your account. Review the package before sending. The draft will be addressed to {Recipient}. Attach the ZIP in your mail app."),
-                theme, T("&Otwórz pocztę", "&Open mail"));
-            if (openMail.ShowDialog(owner) != DialogResult.Yes)
-                return;
-
-            string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-            using var explorer = Process.Start(new ProcessStartInfo(Path.Combine(windows, "explorer.exe"))
-            {
-                Arguments = $"/select,\"{save.FileName}\"", UseShellExecute = false
-            });
-            try { SystemTools.OpenUri(MailDraft(fileName)); }
-            catch (Exception ex) when (CleanupPaths.IsFileError(ex))
-            {
-                Show(T($"Paczka została zapisana. Nie udało się otworzyć poczty. Wyślij ZIP ręcznie do {Recipient}.",
-                    $"The package was saved. Could not open your mail app. Send the ZIP to {Recipient} manually.")
-                    + Environment.NewLine + ex.Message);
-            }
+            string notice = summary is null
+                ? T("Brak zapisanych logów. Możesz otworzyć pusty formularz i opisać problem na GitHubie.",
+                    "There are no saved logs. You can open a blank form and describe the problem on GitHub.")
+                : T("Sprawdź podsumowanie przed otwarciem formularza. Zgłoszenie będzie publiczne po zatwierdzeniu go na GitHubie.",
+                    "Review the summary before opening the form. The issue will be public after you submit it on GitHub.");
+            using var preview = new ThemedPrompt(title, notice, theme,
+                T("&Otwórz zgłoszenie", "&Open issue"), summary, T("Podsumowanie diagnostyki", "Diagnostic summary"));
+            if (preview.ShowDialog(owner) == DialogResult.Yes)
+                SystemTools.OpenUri(IssueDraft(summary));
         }
         catch (Exception ex) when (CleanupPaths.IsFileError(ex))
         {
-            Show(ex.Message);
-        }
-
-        void Show(string message)
-        {
-            using var prompt = new ThemedPrompt(title, message, theme);
-            prompt.ShowDialog(owner);
+            using var error = new ThemedPrompt(title, ex.Message, theme);
+            error.ShowDialog(owner);
         }
     }
 
-    internal static void CreateZip(string portableFolder, string log, string output)
+    internal static string MakeSummary(IEnumerable<string> log)
     {
-        string diagnostics = Path.GetFullPath(Path.Combine(portableFolder, "diagnostyka"));
-        string logPath = Path.GetFullPath(log);
-        string outputPath = Path.GetFullPath(output);
-        if (!string.Equals(Path.GetDirectoryName(logPath), diagnostics, StringComparison.OrdinalIgnoreCase) ||
-            !Path.GetFileName(logPath).StartsWith("sprzataczka-", StringComparison.OrdinalIgnoreCase) ||
-            !Path.GetExtension(logPath).Equals(".log", StringComparison.OrdinalIgnoreCase) || !CleanupPaths.HasPlainAncestors(logPath))
-            throw new IOException(T("Wybierz log z folderu diagnostyka obok Sprzątaczki.",
-                "Choose a log from the diagnostic folder beside Sprzątaczka."));
-        if (!Path.GetExtension(outputPath).Equals(".zip", StringComparison.OrdinalIgnoreCase))
-            throw new IOException(T("Paczka musi mieć rozszerzenie .zip.", "The package must have a .zip extension."));
-
-        const string reportMarker = "  Report: ";
-        string? reportPath = null;
-        foreach (string line in File.ReadLines(logPath))
+        string? app = null, windows = null, operation = null;
+        int? progress = null;
+        bool reportWritten = false, inUse = false, denied = false;
+        HashSet<string> codes = new(StringComparer.OrdinalIgnoreCase);
+        foreach (string line in log)
         {
-            int marker = line.IndexOf(reportMarker, StringComparison.Ordinal);
-            if (marker < 0)
+            int separator = line.IndexOf("  ", StringComparison.Ordinal);
+            if (separator < 0)
                 continue;
-            string name = line[(marker + reportMarker.Length)..];
-            if (!name.StartsWith("raport-", StringComparison.OrdinalIgnoreCase) ||
-                !name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-                continue;
-            string candidate = Path.Combine(portableFolder, "raporty", name);
-            if (File.Exists(candidate) && CleanupPaths.HasPlainAncestors(candidate))
-                reportPath = candidate;
-        }
-
-        string temporary = Path.Combine(Path.GetDirectoryName(outputPath)!, $"diagnostyka-{Guid.NewGuid():N}.tmp");
-        try
-        {
-            using (var zip = ZipFile.Open(temporary, ZipArchiveMode.Create))
+            string message = line[(separator + 2)..];
+            if (app is null && Header.Match(message) is { Success: true } version)
             {
-                zip.CreateEntryFromFile(logPath, Path.GetFileName(logPath));
-                if (reportPath is not null)
-                    zip.CreateEntryFromFile(reportPath, Path.GetFileName(reportPath));
+                app = version.Groups["app"].Value;
+                windows = version.Groups["windows"].Value;
             }
-            File.Move(temporary, outputPath, true);
+            if (operation is null)
+                foreach (var item in Operations)
+                    if (message.StartsWith(item.Polish, StringComparison.Ordinal) || message.StartsWith(item.English, StringComparison.Ordinal))
+                    {
+                        operation = T(item.Polish, item.Label);
+                        break;
+                    }
+            if (Progress.Match(message) is { Success: true } percent && int.TryParse(percent.Groups["value"].Value, out int value) && value <= 100)
+                progress = value;
+            reportWritten |= message.StartsWith("Report: ", StringComparison.Ordinal);
+            inUse |= message.Contains("Inny proces ma otwarty plik", StringComparison.Ordinal) ||
+                message.Contains("Another process has the file open", StringComparison.Ordinal);
+            denied |= message.Contains("Windows odmówił dostępu", StringComparison.Ordinal) ||
+                message.Contains("Windows denied access", StringComparison.Ordinal);
+            // Only recognize codes in the program's Windows command result, not in paths or arbitrary text.
+            if (codes.Count < 4 && (message.StartsWith("Narzędzie Windows zwróciło błąd ", StringComparison.Ordinal) ||
+                message.StartsWith("The Windows tool returned error ", StringComparison.Ordinal)) && ErrorCode.Match(message) is { Success: true } code)
+                codes.Add(code.Value);
         }
-        finally
-        {
-            try { File.Delete(temporary); }
-            catch (Exception ex) when (CleanupPaths.IsFileError(ex)) { }
-        }
+
+        List<string> summary = [];
+        if (app is not null) summary.Add($"Sprzątaczka {app} | Windows {windows}");
+        if (operation is not null) summary.Add(T($"Operacja: {operation}", $"Operation: {operation}"));
+        if (progress is int last) summary.Add(T($"Ostatni postęp: {last}%", $"Last progress: {last}%"));
+        if (reportWritten) summary.Add(T("Raport zapisano lokalnie.", "A local report was written."));
+        if (inUse) summary.Add(T("Część plików była zajęta.", "Some files were in use."));
+        if (denied) summary.Add(T("Windows odmówił dostępu do części pozycji.", "Windows denied access to some items."));
+        if (codes.Count > 0) summary.Add(T($"Kody błędów Windows: {string.Join(", ", codes)}",
+            $"Windows error codes: {string.Join(", ", codes)}"));
+        return summary.Count > 0 ? string.Join(Environment.NewLine, summary) : T(
+            "Brak rozpoznanych danych diagnostycznych.", "The log did not contain recognized diagnostic fields.");
     }
 
-    internal static string MailDraft(string fileName)
+    internal static string IssueDraft(string? summary)
     {
-        string subject = T("Sprzątaczka — logi diagnostyczne", "Sprzątaczka — diagnostic logs");
-        string body = T($"Opis problemu:\r\n\r\nDołączam paczkę {fileName}.",
-            $"Problem description:\r\n\r\nI'm attaching {fileName}.");
-        return $"mailto:{Recipient}?subject={Uri.EscapeDataString(subject)}&body={Uri.EscapeDataString(body)}";
+        string title = T("Problem ze Sprzątaczką", "Sprzątaczka issue");
+        string body = T("## Opis problemu\n\nCo zrobiłeś i jaki był wynik?\n", "## Problem description\n\nWhat did you do, and what happened?\n");
+        if (summary is not null)
+            body += T("\n## Podsumowanie diagnostyki\n\n", "\n## Diagnostic summary\n\n") + $"```text\n{summary}\n```\n";
+        return $"{UpdateService.Repository}/issues/new?title={Uri.EscapeDataString(title)}&body={Uri.EscapeDataString(body)}";
     }
 }
