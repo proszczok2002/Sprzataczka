@@ -11,6 +11,7 @@ internal sealed partial class MainForm : ThemedForm
 {
     private readonly CleanupEngine engine;
     private readonly string portableFolder;
+    private readonly Icon appIcon = Appearance.LoadApplicationIcon();
     private readonly WizardTabs tabs = new() { Dock = DockStyle.Fill };
     private readonly Panel filesPage = new() { Text = "Zakres", Padding = new(10), TabStop = false };
     private readonly Panel reviewPage = new() { Text = "Podgląd", Padding = new(10), TabStop = false };
@@ -85,6 +86,8 @@ internal sealed partial class MainForm : ThemedForm
         UiText.English = preferences.Language == "en";
 
         Text = $"Sprzątaczka {UpdateService.DisplayVersion(typeof(MainForm).Assembly.GetName().Version!)}";
+        Icon = appIcon;
+        Disposed += (_, _) => appIcon.Dispose();
         AutoScaleMode = AutoScaleMode.Font;
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new(930, 770);

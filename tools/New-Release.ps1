@@ -4,7 +4,7 @@ param([string]$OutputDirectory = 'artifacts')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $project = Join-Path $root 'Sprzataczka.csproj'
-$settings = ([xml](Get-Content -LiteralPath $project -Raw)).Project.PropertyGroup
+$settings = ([xml](Get-Content -LiteralPath $project -Encoding UTF8 -Raw)).Project.PropertyGroup
 $version = [version]$settings.Version
 $runtime = $settings.PortableRuntimeVersion
 $output = [IO.Path]::GetFullPath([IO.Path]::Combine((Get-Location).ProviderPath, $OutputDirectory))
@@ -26,6 +26,8 @@ if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed.' }
 
 $executables = @(Get-ChildItem -LiteralPath $publish -Filter '*.exe' -File)
 if ($executables.Count -ne 1 -or $executables[0].VersionInfo.ProductName -ne $baseName -or
+    $executables[0].VersionInfo.FileDescription -ne $settings.AssemblyTitle -or
+    $executables[0].VersionInfo.CompanyName -ne $settings.Company -or
     $executables[0].VersionInfo.FileVersion -ne "$($version.ToString(3)).0") {
     throw 'The packaged executable has unexpected product or version metadata.'
 }

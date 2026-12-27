@@ -14,6 +14,13 @@ internal static class Appearance
     internal static readonly Color ButtonSurface = Color.FromArgb(36, 36, 36);
     internal static readonly Color Highlight = Color.FromArgb(54, 54, 54);
 
+    internal static Icon LoadApplicationIcon()
+    {
+        using Stream stream = typeof(Appearance).Assembly.GetManifestResourceStream("Sprzataczka.Icon")!;
+        using var icon = new Icon(stream, new Size(64, 64));
+        return (Icon)icon.Clone();
+    }
+
     internal static bool IsDark(string theme) =>
         !SystemInformation.HighContrast && (theme == "dark" ||
             (theme == "system" && Registry.GetValue(

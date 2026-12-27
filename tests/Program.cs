@@ -35,6 +35,7 @@ internal static class Checks
                 VerifySystemCleanupReporting();
                 UpdateChecks.Run(folder).GetAwaiter().GetResult();
                 VerifyDiagnosticIssue();
+                VerifyApplicationBranding(folder);
             }
             return 0;
         }
@@ -178,8 +179,30 @@ internal static class Checks
         public void Report(T value) => Values.Add(value);
     }
 
+    private static void VerifyApplicationBranding(string folder)
+    {
+        using var form = new MainForm(new CleanupEngine(Locations(folder), folder, _ => false), folder);
+        using Icon expected = ThemePalette.LoadApplicationIcon();
+        Icon actual = form.Icon ?? throw new InvalidOperationException("The form has no icon.");
+        using Bitmap actualImage = actual.ToBitmap();
+        using Bitmap expectedImage = expected.ToBitmap();
+        Assert(form.ShowIcon && actualImage.Size == new Size(64, 64) &&
+            actualImage.GetPixel(32, 32) == expectedImage.GetPixel(32, 32), "the form uses the embedded application icon");
+        VerifyFileName(FileVersionInfo.GetVersionInfo(typeof(MainForm).Assembly.Location));
+        Console.WriteLine("PASS — ikona okna i nazwa pliku Sprzątaczka");
+    }
+
+    private static void VerifyFileName(FileVersionInfo metadata)
+    {
+        Assert(metadata.ProductName == UpdateService.ProductName && metadata.FileDescription == "Sprzątaczka" &&
+            metadata.CompanyName == "Proszczok", "Windows file details and updater product name");
+    }
+
     private static int LaunchPortable(string executable)
     {
+        VerifyFileName(FileVersionInfo.GetVersionInfo(executable));
+        Assert(ExtractIconExW(Path.GetFullPath(executable), -1, 0, 0, 0) == 1, "the portable EXE contains an icon group");
+        Console.WriteLine("PASS — metadane i rodzina ikon w przenośnym EXE");
         var start = new ProcessStartInfo(executable)
         {
             UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(executable)!
@@ -214,6 +237,9 @@ internal static class Checks
                 process.Kill();
         }
     }
+
+    [DllImport("shell32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    private static extern uint ExtractIconExW(string file, int iconIndex, nint largeIcons, nint smallIcons, uint iconCount);
 
     private static CleanupLocations Locations(string folder) =>
         new(Path.Combine(folder, "local"), Path.Combine(folder, "roaming"),

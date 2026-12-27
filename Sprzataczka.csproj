@@ -6,15 +6,20 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>Sprzątaczka</AssemblyName>
+    <AssemblyTitle>Sprzątaczka</AssemblyTitle>
     <Product>Sprzataczka</Product>
+    <Company>Proszczok</Company>
+    <Description>Sprzątaczka</Description>
     <RootNamespace>Sprzataczka</RootNamespace>
-    <Version>1.0.3</Version>
+    <Version>1.0.4</Version>
     <PortableRuntimeVersion>10.0.16</PortableRuntimeVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>assets/Sprzataczka.ico</ApplicationIcon>
     <DefaultItemExcludes>$(DefaultItemExcludes);skrypty/**;dist/**;tests/**;robocze/**;niepotrzebne/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Sprzataczka.Checks" />
+    <EmbeddedResource Include="assets/Sprzataczka.ico" LogicalName="Sprzataczka.Icon" />
     <EmbeddedResource Include="assets/ApplyUpdate.ps1" LogicalName="Sprzataczka.ApplyUpdate.ps1" />
     <EmbeddedResource Include="LICENSE;THIRD-PARTY-NOTICES.txt" />
     <None Update="LICENSE;THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest"
