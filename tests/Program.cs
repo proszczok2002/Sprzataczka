@@ -32,6 +32,7 @@ internal static class Checks
             {
                 Engine(folder);
                 VerifyRestoreTransport();
+                VerifySystemCleanupReporting();
                 UpdateChecks.Run(folder).GetAwaiter().GetResult();
             }
             return 0;
@@ -87,6 +88,58 @@ internal static class Checks
             Console.WriteLine(note);
         Assert(plan.Items.Count > 0 && plan.Notes.Count == 0, "native Windows handlers scanned on the host without cleanup");
         return 0;
+    }
+
+    private static void VerifySystemCleanupReporting()
+    {
+        var callback = new DiskCleanupTools.CleanupCallback();
+        Assert(callback.Freed is null, "a missing purge notification has no measured size");
+        callback.PurgeProgress(81920, 0, 0, null);
+        Assert(callback.Freed == 81920, "a valid purge notification retains its byte count");
+        callback.PurgeProgress(ulong.MaxValue, 0, 0, null);
+        Assert(callback.Freed is null, "the observed all-files sentinel invalidates the final byte count");
+        callback.PurgeProgress(0, 0, 0, null);
+        Assert(callback.Freed == 0, "zero bytes is a valid measured result");
+
+        const string mocks = """
+            $script:reads = 0
+            function Get-DeliveryOptimizationPerfSnap {
+                [CmdletBinding()] param()
+                $script:reads++
+                if ($script:reads -eq 1) { [pscustomobject]@{ CacheSizeBytes = 81920 } }
+                else {
+                    Write-Warning 'No active Delivery Optimization download or upload jobs'
+                    [pscustomobject]@{ CacheSizeBytes = 0 }
+                }
+            }
+            function Delete-DeliveryOptimizationCache {
+                [CmdletBinding()] param([switch]$Force)
+                if (!$Force) { throw 'missing Force' }
+                Write-Host 'Deleting...'
+                Write-Host 'Successfully deleted Delivery Optimization cache'
+            }
+            """;
+        CommandResult response = SystemTools.PowerShell(mocks + "\n" + SystemTools.DeliveryCacheOperation).GetAwaiter().GetResult();
+        Assert(response.Code == 0 && response.StandardError.Length == 0 && response.StandardOutput.StartsWith('{'),
+            "the PowerShell cache result is JSON without duplicate Write-Host or CLIXML");
+        string report = SystemTools.FormatDeliveryCacheResult(response).Output;
+        Assert(report.Contains(CleanupReport.FormatSize(81920)) && report.Contains("0 B"), "report shows both cache sizes");
+        CommandResult warned = SystemTools.PowerShell(mocks + "\n" + """
+            function Delete-DeliveryOptimizationCache {
+                [CmdletBinding()] param([switch]$Force)
+                Write-Warning 'Some entries remain'
+            }
+            """ + "\n" + SystemTools.DeliveryCacheOperation).GetAwaiter().GetResult();
+        Assert(warned.Success && warned.StandardError == "Some entries remain", "actionable Windows warnings are kept as text");
+        CommandResult unknown = SystemTools.PowerShell(mocks + "\n" +
+            "function Get-DeliveryOptimizationPerfSnap { throw 'snapshot unavailable' }\n" + SystemTools.DeliveryCacheOperation).GetAwaiter().GetResult();
+        Assert(unknown.Success && unknown.StandardError.Length == 0 &&
+            SystemTools.FormatDeliveryCacheResult(unknown).Output.Contains("brak odczytu"), "unavailable estimates do not prevent cleanup");
+        CommandResult failure = SystemTools.PowerShell(mocks + "\n" +
+            "function Delete-DeliveryOptimizationCache { throw 'native cleanup failed' }\n" + SystemTools.DeliveryCacheOperation).GetAwaiter().GetResult();
+        Assert(failure is { Code: 1, StandardOutput: "", StandardError: "native cleanup failed" } &&
+            SystemTools.FormatDeliveryCacheResult(failure) == failure, "the native failure remains readable and retains its exit code");
+        Console.WriteLine("PASS — wynik Oczyszczania dysku i czysty raport rozmiarów cache aktualizacji");
     }
 
     private sealed class Counter<T> : IProgress<T>
@@ -185,6 +238,14 @@ internal static class Checks
         Assert(plan.Candidates.Select(candidate => candidate.Path).ToHashSet().SetEquals(expected), string.Join(
             Environment.NewLine, plan.Candidates.Select(file => file.Path).Concat(plan.Notes)));
         Assert(plan.NoteCount >= 2, "junction and hard link are reported");
+        using (File.Open(locked, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var lockedScan = engine.Scan(new HashSet<string> { "chrome" }, 0, CancellationToken.None);
+            Assert(lockedScan.Candidates.All(item => item.Path != locked) &&
+                lockedScan.Notes.Any(note => note.StartsWith(locked, StringComparison.Ordinal) &&
+                    note.Contains("Inny proces ma otwarty plik")), "already locked files are excluded from the estimate");
+            Assert(File.Exists(locked), "a scan must not delete files");
+        }
         Console.WriteLine("PASS — katalogi przeglądarek i poczty, próg wieku, wyłączenia, dowiązania i pliki chronione");
 
         running.Add("thunderbird");
@@ -263,14 +324,17 @@ internal static class Checks
             Assert(next is not null, "released operation lock");
 
         var dismProgress = new Counter<int>();
-        string sample = "[=== 20.0%   ]\r[=== 20.2%   ]\r[=======100.0%]\r\n" +
+        string sample = "Version: 10.0.26100.10068\r\n\r\n\r\n[=== 20.0%   ]\r[=== 20.2%   ]\r[=======100.0%]\r\n" +
             "Actual Size of Component Store : 9.11 GB\r\n" +
             "Backups and Disabled Features : 1.15 GB\r\n" +
             "Number of Reclaimable Packages : 3\r\n" +
             "Component Store Cleanup Recommended : Yes";
-        DismPreview preview = DismPreview.Parse(SystemTools.ReadDismOutput(new StringReader(sample), dismProgress).GetAwaiter().GetResult());
+        string dismOutput = SystemTools.ReadDismOutput(new StringReader(sample), dismProgress).GetAwaiter().GetResult();
+        DismPreview preview = DismPreview.Parse(dismOutput);
         Assert(dismProgress.Values.SequenceEqual([20, 100]) && preview.Packages == 3 && preview.Store == "9.11 GB" &&
             preview.Backups == "1.15 GB" && preview.OfferCleanup, "DISM output and real progress");
+        Assert(!dismOutput.Contains("[===") && !dismOutput.Contains(string.Concat(Enumerable.Repeat(Environment.NewLine, 3))) &&
+            dismOutput.Contains("Version: 10.0.26100.10068"), "repeated DISM progress lines do not clutter the report");
         Assert(!DismPreview.Parse("Number of Reclaimable Packages : 0\nComponent Store Cleanup Recommended : No").OfferCleanup,
             "DISM zero-package cleanup offer");
         Assert(!DismPreview.Parse("Unexpected output 95%").OfferCleanup, "unknown DISM output");

@@ -99,9 +99,9 @@ Bieżące `CBS.log`, `dism.log`, ślady ETL Windows Update, dzienniki zdarzeń W
 
 | Opcja | Działanie i widoczny wynik |
 |---|---|
-| Oczyszczanie plików systemowych | Po uzyskaniu uprawnień systemowe procedury Oczyszczania dysku szacują dostępne miejsce w rozpoznanych kategoriach. Dialog Sprzątaczki pokazuje m.in. pliki tymczasowe, miniatury, shadery DirectX, Optymalizację dostarczania, pozostałości Windows Update i diagnostykę awarii, jeśli zgłosi je Windows. Wybierasz pozycje w Sprzątaczce i potwierdzasz czyszczenie. |
+| Oczyszczanie plików systemowych | Po uzyskaniu uprawnień systemowe procedury Oczyszczania dysku szacują dostępne miejsce w rozpoznanych kategoriach. Dialog Sprzątaczki pokazuje m.in. pliki tymczasowe, miniatury, shadery DirectX, Optymalizację dostarczania, pozostałości Windows Update i diagnostykę awarii, jeśli zgłosi je Windows. Po potwierdzeniu raport podaje aktualny szacunek i wynik zgłoszony przez procedurę. Jeśli Windows ukończył operację bez wiarygodnego licznika, raport podaje brak pomiaru. |
 | WinSxS — analizuj i wyczyść | Jeden przycisk. Najpierw DISM `/AnalyzeComponentStore` pokazuje rozmiar, liczbę pakietów możliwych do usunięcia i zalecenie. Jeśli wynik daje podstawę do czyszczenia, dialog pozwala uruchomić `/StartComponentCleanup`. Wymagany restart wstrzymuje czyszczenie. DISM podaje pakiety, a zmianę wolnego miejsca można pokazać po operacji. |
-| Wyczyść cache Windows Update | Osobny skrót do systemowego `Delete-DeliveryOptimizationCache` dla danych nieprzypiętych. Pozostałości obsługi aktualizacji obejmują systemowy moduł Oczyszczania dysku i standardowy DISM. |
+| Wyczyść cache Windows Update | Osobny skrót do systemowego `Delete-DeliveryOptimizationCache` dla danych nieprzypiętych. Raport pokazuje rozmiary cache przed i po operacji, jeśli poda je `Get-DeliveryOptimizationPerfSnap`. Pozostałości obsługi aktualizacji obejmują systemowy moduł Oczyszczania dysku i standardowy DISM. |
 | Pliki pomocnicze Microsoft Defender | Opcja w dialogu Oczyszczania plików systemowych. Pojawia się tylko dla rozpoznanego mechanizmu Windows i sprawdzonego zakresu `LocalCopy` i `Support`. Rekordy wykryć, kwarantanna i baza silnika nie są objęte tym czyszczeniem. |
 | Punkty przywracania | Wczytuje listę Windows. Dostępne są **Zaznacz wszystko**, **Zaznacz starsze** i **Odznacz wszystko**. Druga opcja zachowuje najnowszy punkt. Usunięcie potwierdza się osobno. Program weryfikuje tożsamość punktów i korzysta z `SRRemoveRestorePoint` dla każdego numeru. Usuniętych punktów nie da się użyć do przywracania. |
 
@@ -113,14 +113,14 @@ Sprzątaczka dopuszcza jedną analizę albo jedno czyszczenie naraz, także gdy 
 
 - **Podgląd** pokazuje logiczny rozmiar zakwalifikowanych plików i nazwę każdej pozycji. Pusty folder nie zwiększa sumy bajtów.
 - **Po czyszczeniu** widać liczbę usuniętych plików i folderów, sumę rozmiarów plików oraz informacje o pozycjach pominiętych. Fizyczna zmiana miejsca może być inna z powodu kompresji, rozmiaru klastra, cache systemu i innych procesów.
-- **Po operacji Windows** raport pokazuje kod narzędzia, tekst wypisany przez narzędzie i wykryty stan restartu. Podawana zmiana wolnego miejsca jest różnicą pomiarów. Kod `3010` oznacza potrzebę restartu. Narzędzia Windows raportują swój stan i błędy również we własnym języku.
+- **Po operacji Windows** raport pokazuje wynik narzędzia i wykryty stan restartu. Bilans dysku obejmuje także pracę innych procesów. Raport DISM zachowuje wynik analizy, komunikaty i błędy. Procenty DISM widać na pasku i w logu diagnostycznym. Kod `3010` oznacza potrzebę restartu. Narzędzia Windows raportują stan i błędy również we własnym języku.
 - Raporty mogą zawierać nazwy i ścieżki z profilu Windows. Pliki zapisują się lokalnie. Gdy katalog programu jest tylko do odczytu, wynik pozostaje w oknie i program zgłasza błąd zapisu.
 
 ## Logi diagnostyczne
 
 **Otwórz logi diagnostyczne** prowadzi do katalogu `diagnostyka` obok EXE. Każda analiza i operacja czyszczenia tworzy osobny plik `sprzataczka-….log`. W środku są godziny, etapy, postęp, wynik oraz szczegóły zgłoszonego błędu. Plik powstaje już na początku operacji, więc po przerwaniu analizy widać ostatni osiągnięty etap. Log i powiązany raport można przekazać razem. Błędy i raporty mogą zawierać ścieżki z konta Windows.
 
-Silnik plikowy pracuje na planie sporządzonym po wybraniu kategorii. Przy usuwaniu sprawdza, czy plik jest ten sam, czy nie zmieniły się rozmiar lub daty i czy nadrzędne katalogi nie są przekierowaniami. Zajęte pliki, pliki tylko do odczytu, dowiązania twarde oraz punkty ponownej analizy są pomijane. Silnik nie modyfikuje uprawnień, właściciela ani konfiguracji systemu. Potwierdzone usuwanie w silniku plikowym jest trwałe, poza Koszem.
+Silnik plikowy pracuje na planie sporządzonym po wybraniu kategorii. Analiza sprawdza, czy plik można otworzyć z dostępem wymaganym do usunięcia. Wykryte w tym momencie pliki zajęte są w pominięciach i nie wchodzą do szacunku. Przy usuwaniu silnik ponawia kontrolę, sprawdza tożsamość pliku, rozmiar i daty oraz wykrywa przekierowania w ścieżce. Pliki tylko do odczytu, dowiązania twarde oraz punkty ponownej analizy są pomijane. Silnik nie modyfikuje uprawnień, właściciela ani konfiguracji systemu. Potwierdzone usuwanie w silniku plikowym jest trwałe, poza Koszem.
 
 ## Czego użyto z materiałów wejściowych
 

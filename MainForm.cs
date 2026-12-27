@@ -469,7 +469,9 @@ internal sealed partial class MainForm : ThemedForm
                 if (!busy && Confirm(T("Wyczyścić nieprzypięty cache pobrań Optymalizacji dostarczania?",
                         "Clear unpinned downloads from the Delivery Optimization cache?")))
                     await RunWork(T("Czyszczenie cache aktualizacji", "Cleaning the update cache"),
-                        () => RunCommand(SystemTools.DeliveryCache, measureSpace: true), persist: true);
+                        async () => DescribeCommand(await SystemTools.DeliveryCache(), null,
+                            T("Windows zakończył czyszczenie cache Optymalizacji dostarczania.",
+                                "Windows finished cleaning the Delivery Optimization cache.")), persist: true);
             });
         AddAction(actions, "Pun&kty przywracania…",
             "Pokazuje punkty do wyboru. Najnowszy jest pierwszy.",
@@ -926,8 +928,12 @@ internal sealed partial class MainForm : ThemedForm
             canClean ? T("&Wyczyść WinSxS", "&Clean WinSxS") : null);
         if (prompt.ShowDialog(this) != DialogResult.Yes)
             return;
-        await RunWork(T("Czyszczenie magazynu WinSxS", "Cleaning the WinSxS component store"),
-            () => RunCommand(() => SystemTools.Dism(true, DismProgress()), measureSpace: true), persist: true);
+        await RunWork(T("Czyszczenie magazynu WinSxS", "Cleaning the WinSxS component store"), async () =>
+        {
+            long before = SystemTools.SystemFreeSpace();
+            return DescribeCommand(await SystemTools.Dism(true, DismProgress()), before,
+                T("DISM zakończył czyszczenie magazynu WinSxS.", "DISM finished cleaning the WinSxS component store."));
+        }, persist: true);
     }
 
     private async Task DiskCleanupWizard()
@@ -1035,18 +1041,11 @@ internal sealed partial class MainForm : ThemedForm
         return null;
     }
 
-    private static async Task<string> RunCommand(Func<Task<CommandResult>> operation, bool measureSpace = false)
-    {
-        long? before = measureSpace ? SystemTools.SystemFreeSpace() : null;
-        CommandResult result = await operation();
-        return DescribeCommand(result, before);
-    }
-
-    private static string DescribeCommand(CommandResult result, long? before)
+    private static string DescribeCommand(CommandResult result, long? before, string? success = null)
     {
         string summary = result.Code switch
         {
-            0 => T("Narzędzie Windows zakończyło operację.", "The Windows tool finished."),
+            0 => success ?? T("Narzędzie Windows zakończyło operację.", "The Windows tool finished."),
             3010 => T("Narzędzie zakończyło operację. Windows wymaga ponownego uruchomienia.",
                 "The tool finished. Windows needs to restart."),
             _ => T($"Narzędzie Windows zwróciło błąd {result.Code} (0x{result.Code:X8}).",
@@ -1057,7 +1056,9 @@ internal sealed partial class MainForm : ThemedForm
         text.AppendLine(RestartStatus(result.Code == 3010));
         if (before is long baseline)
             text.AppendLine(SpaceChange(baseline));
-        return text.AppendLine().AppendLine(result.Output).ToString();
+        if (result.Output.Length > 0)
+            text.AppendLine().AppendLine(result.Output);
+        return text.ToString();
     }
 
     private static string RestartStatus(bool requested = false) => requested || SystemTools.HasPendingRestart()
@@ -1067,9 +1068,9 @@ internal sealed partial class MainForm : ThemedForm
     private static string SpaceChange(long before)
     {
         long change = SystemTools.SystemFreeSpace() - before;
-        string delta = (change < 0 ? "−" : "+") + FormatSize(Math.Abs(change));
-        return T($"Zmiana wolnego miejsca na dysku systemowym podczas operacji: {delta}. Na pomiar wpływają też inne procesy.",
-            $"Change in free system drive space during the operation: {delta}. Other processes also affect this measurement.");
+        string delta = (change < 0 ? "−" : change > 0 ? "+" : "") + FormatSize(Math.Abs(change));
+        return T($"Bilans całego dysku systemowego w trakcie operacji: {delta}. Obejmuje także pracę innych procesów.",
+            $"Overall change in system drive free space during the operation: {delta}. This includes activity from other processes.");
     }
 
     private void SaveReport()

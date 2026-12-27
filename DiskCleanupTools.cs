@@ -63,9 +63,16 @@ internal static class DiskCleanupTools
             }
             int result = handler.Purge(ulong.MaxValue, callback);
             CheckResult(result);
-            string detail = callback.Freed is ulong freed ?
+            string detail = callback.Freed is long freed ?
                 T($"procedura zgłosiła {freed:N0} B.", $"the handler reported {freed:N0} B.") :
-                T("procedura Windows zakończona.", "the Windows handler finished.");
+                T("procedura zakończona. Windows nie podał liczby zwolnionych bajtów.",
+                    "the handler finished. Windows did not report how many bytes it freed.");
+            if (bytes is long estimated)
+            {
+                string size = CleanupReport.FormatSize(estimated);
+                detail += T($" Szacunek bezpośrednio przed czyszczeniem: {size}.",
+                    $" Estimate immediately before cleanup: {size}.");
+            }
             completed.Add($"{category.Name} — {detail}");
         });
         return new DiskCleanupResult(completed, warnings);
@@ -182,13 +189,14 @@ internal static class DiskCleanupTools
     }
 
     [ComVisible(true), ClassInterface(ClassInterfaceType.None)]
-    private sealed class CleanupCallback : IEmptyVolumeCacheCallback
+    internal sealed class CleanupCallback : IEmptyVolumeCacheCallback
     {
-        internal ulong? Freed { get; private set; }
+        internal long? Freed { get; private set; }
         public int ScanProgress(ulong bytes, uint flags, string? status) => 0;
         public int PurgeProgress(ulong freed, ulong toFree, uint flags, string? status)
         {
-            Freed = freed;
+            // Some handlers echo the all-files purge request (-1) instead of measuring bytes.
+            Freed = freed <= long.MaxValue ? (long)freed : null;
             return 0;
         }
     }

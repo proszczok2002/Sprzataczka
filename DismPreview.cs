@@ -49,7 +49,7 @@ internal sealed record DismPreview(int? Packages, bool? Recommended, string? Sto
             UiText.T($"Zalecenie czyszczenia DISM: {direction}.", $"DISM recommends cleanup: {direction}."),
             UiText.T($"Rzeczywisty rozmiar WinSxS: {Store ?? unknown}.", $"Actual WinSxS size: {Store ?? unknown}."),
             UiText.T($"Kopie i wyłączone funkcje: {Backups ?? unknown}.", $"Backups and disabled features: {Backups ?? unknown}."),
-            UiText.T("DISM podaje liczbę pakietów. Ilość odzyskanego miejsca można zmierzyć po czyszczeniu.",
-                "DISM reports a package count. The change in free space can be measured after cleanup."));
+            UiText.T("DISM podaje liczbę pakietów. Po czyszczeniu Sprzątaczka pokaże bilans wolnego miejsca na całym dysku.",
+                "DISM reports a package count. After cleanup, Sprzątaczka will report the overall change in free space on the drive."));
     }
 }

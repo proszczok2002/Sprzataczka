@@ -8,7 +8,7 @@
     <AssemblyName>Sprzątaczka</AssemblyName>
     <Product>Sprzataczka</Product>
     <RootNamespace>Sprzataczka</RootNamespace>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <PortableRuntimeVersion>10.0.16</PortableRuntimeVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <DefaultItemExcludes>$(DefaultItemExcludes);skrypty/**;dist/**;tests/**;robocze/**;niepotrzebne/**</DefaultItemExcludes>

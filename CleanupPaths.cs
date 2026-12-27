@@ -70,8 +70,10 @@ internal static class CheckedFile
 
     internal static FileStamp Snapshot(string path, bool directory = false)
     {
-        using SafeFileHandle handle = Open(path, ReadAttributes, FileShare.ReadWrite | FileShare.Delete,
-            OpenReparsePoint | (directory ? BackupSemantics : 0));
+        // Check the file with the same access the cleanup will need, without marking it for deletion.
+        using SafeFileHandle handle = directory
+            ? Open(path, ReadAttributes, FileShare.ReadWrite | FileShare.Delete, OpenReparsePoint | BackupSemantics)
+            : Open(path, ReadAttributes | DeleteAccess, FileShare.None, OpenReparsePoint);
         return Stamp(Info(handle), directory);
     }
 

@@ -68,13 +68,59 @@ internal static class SystemTools
             clean ? "/StartComponentCleanup" : "/AnalyzeComponentStore", "/NoRestart"], progress);
     }
 
-    internal static Task<CommandResult> DeliveryCache()
+    internal static async Task<CommandResult> DeliveryCache()
     {
         RequireAdmin();
-        return PowerShell("""
-            Import-Module (Join-Path $PSHOME 'Modules\DeliveryOptimization\DeliveryOptimization.psd1') -ErrorAction Stop
-            Delete-DeliveryOptimizationCache -Force -ErrorAction Stop
-            """);
+        var result = await PowerShell("""
+            try {
+                Import-Module (Join-Path $PSHOME 'Modules\DeliveryOptimization\DeliveryOptimization.psd1') -DisableNameChecking -ErrorAction Stop
+            } catch {
+                [Console]::Error.WriteLine($_.Exception.Message)
+                exit 1
+            }
+            """ + Environment.NewLine + DeliveryCacheOperation);
+        return FormatDeliveryCacheResult(result);
+    }
+
+    internal const string DeliveryCacheOperation = """
+        function Read-CacheSize {
+            try {
+                (Get-DeliveryOptimizationPerfSnap -ErrorAction Stop 3>$null 6>$null).CacheSizeBytes
+            } catch {
+                $null
+            }
+        }
+        try {
+            $before = Read-CacheSize
+            Delete-DeliveryOptimizationCache -Force -ErrorAction Stop -WarningVariable cleanupWarnings 3>$null 6>$null | Out-Null
+            $after = Read-CacheSize
+            [Console]::Write((ConvertTo-Json -InputObject @{ Before = $before; After = $after } -Compress))
+            foreach ($warning in $cleanupWarnings) {
+                [Console]::Error.WriteLine($warning.Message)
+            }
+        } catch {
+            [Console]::Error.WriteLine($_.Exception.Message)
+            exit 1
+        }
+        """;
+
+    private sealed record DeliveryCacheSize(long? Before, long? After);
+
+    internal static CommandResult FormatDeliveryCacheResult(CommandResult result)
+    {
+        if (!result.Success)
+            return result;
+
+        DeliveryCacheSize? size = null;
+        try { size = JsonSerializer.Deserialize<DeliveryCacheSize>(result.StandardOutput); }
+        catch (JsonException) { }
+
+        string unknown = T("brak odczytu", "unavailable");
+        string Format(long? bytes) => bytes is >= 0 ? CleanupReport.FormatSize(bytes.Value) : unknown;
+        string before = Format(size?.Before), after = Format(size?.After);
+        string summary = T($"Rozmiar cache Optymalizacji dostarczania przed operacją: {before}. Po operacji: {after}.",
+            $"Delivery Optimization cache size before the operation: {before}. After: {after}.");
+        return result with { StandardOutput = summary };
     }
 
     internal static async Task<RestorePoint[]> ListRestorePoints()
@@ -207,29 +253,42 @@ internal static class SystemTools
         await process.WaitForExitAsync();
         string normal = await stdout;
         string errors = await stderr;
-        return new(process.ExitCode, normal.Trim(), errors.Trim());
+        int code = process.ExitCode;
+        if (code is 0 or 3010)
+            progress?.Report(100);
+        return new(code, normal.Trim(), errors.Trim());
     }
 
-    private static readonly Regex DismPercent = new(@"(?<![\d.])(?<value>\d{1,3}(?:\.\d+)?)\s*%",
+    private static readonly Regex DismPercent = new(@"^\[=+[= ]*(?<value>\d{1,3}(?:\.\d+)?)\s*%[= ]*\]$",
         RegexOptions.CultureInvariant);
 
     internal static async Task<string> ReadDismOutput(TextReader input, IProgress<int> progress)
     {
         StringBuilder text = new();
         int reported = -1;
+        bool blank = false;
         while (await input.ReadLineAsync().ConfigureAwait(false) is string line)
         {
-            if (line.TrimStart().StartsWith('['))
+            Match match = DismPercent.Match(line.Trim());
+            if (match.Success)
             {
-                Match match = DismPercent.Match(line);
-                if (match.Success && double.TryParse(match.Groups["value"].Value, NumberStyles.AllowDecimalPoint,
+                if (double.TryParse(match.Groups["value"].Value, NumberStyles.AllowDecimalPoint,
                         CultureInfo.InvariantCulture, out double value) && value is >= 0 and <= 100 && (int)value != reported)
                 {
                     reported = (int)value;
                     progress.Report(reported);
                 }
+                continue;
             }
-            text.AppendLine(line);
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                blank = text.Length > 0;
+                continue;
+            }
+            if (blank)
+                text.AppendLine();
+            text.AppendLine(line.TrimEnd());
+            blank = false;
         }
         return text.ToString();
     }
