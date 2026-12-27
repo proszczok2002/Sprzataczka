@@ -169,7 +169,7 @@ internal static class Checks
         Console.WriteLine("PASS — podgląd zgłoszenia i URL GitHuba zawierają wyłącznie rozpoznaną diagnostykę");
 
         static bool FindSendButton(Control parent) => parent.Controls.Cast<Control>().Any(control =>
-            (control is Button && control.Text == "Wyślij lo&gi na GitHub…") || FindSendButton(control));
+            (control is Button && control.Text == "W&yślij logi na GitHub…") || FindSendButton(control));
     }
 
     private sealed class Counter<T> : IProgress<T>

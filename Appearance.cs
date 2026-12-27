@@ -311,7 +311,7 @@ internal sealed class SettingsDialog : ThemedForm
         {
             support.RowCount = 3;
             support.RowStyles.Add(new(SizeType.AutoSize));
-            var sendLogs = new Button { Text = UiText.T("Wyślij lo&gi na GitHub…", "Send lo&gs to GitHub…"), AutoSize = true };
+            var sendLogs = new Button { Text = UiText.T("W&yślij logi na GitHub…", "Se&nd logs to GitHub…"), AutoSize = true };
             sendLogs.Click += (_, _) => DiagnosticShare.Open(this, portableFolder, preferences.Theme);
             support.Controls.Add(sendLogs, 0, 2);
             support.SetColumnSpan(sendLogs, 2);
